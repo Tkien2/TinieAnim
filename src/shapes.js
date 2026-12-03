@@ -197,10 +197,11 @@ export class Group{
         for(const entity of entities){
             this.#entities.push(entity)
         }
-        this.updateCoordsArray(this.#entities)
+        this.updateAll()
     }
     clearEntities(){
         this.#entities = []
+        this.updateCoordsArray(this.#entities)
     }
     updateCoordsArray(...entities){
         this.coordsArray = []
