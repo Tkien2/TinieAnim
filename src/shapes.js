@@ -698,9 +698,18 @@ export class Rectangle extends Shape{
         this.setOriginalVectors(vectors.map(v => new Vector2(v.x, v.y)))
         this.updateVectors()
     }
+    #updateOriginalVectors(){
+        this.setOriginalVectors([
+            new Vector2(-this.width/2, -this.height/2),
+            new Vector2(this.width/2, -this.height/2),
+            new Vector2(this.width/2, this.height/2),
+            new Vector2(-this.width/2, this.height/2)
+        ])
+    }
     resize(width, height){
         this.width = width
         this.height = height
+        this.#updateOriginalVectors()
         this.updateVectors()
     }
     draw(ctx){
