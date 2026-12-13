@@ -12,7 +12,6 @@ Trong trường hợp bản thân đọc lại code và đếch hiểu gì:
 - Xoay, thu phóng đều được thực hiện thông qua việc nhân ma trận với vector
 - Render chỉ render các vector được biến đổi, giá trị vector gốc được giữ lại
 */
-// TODO: THỐNG NHẤT getCoordinates2
 const rotationMatrix = new Matrix([[],[]])
 function getRotationMatrix(angle){
     rotationMatrix.setMatrix([
@@ -24,15 +23,19 @@ function getRotationMatrix(angle){
 class Entity {
     #rotationAngle
     #scale = 1
+    /**
+     * 
+     * @param {{
+     * x?: number,
+     * y?: number,
+     * }} properties 
+     */
     constructor(properties = {}){
         this.x = properties.x ?? 0
         this.y = properties.y ?? 0
         this.entityName = properties.entityName ?? "TinieEntity"
         this.id = -1
         this.#rotationAngle = 0
-    }
-    getCoordinates(){
-        return new Coordinates2(this.x, this.y)
     }
     scale(k){
         if (Number.isFinite(k)){
@@ -88,12 +91,24 @@ class Entity {
             console.error("Id must be a number")
         }
     }
+    copy(){
+        return Object.assign(new Entity, this)
+    }
 }
+/**
+ * @typedef {Object} ShapeProperties
+ * @property {string} [color]
+ * @property {string} [strokeColor]
+ * @property {number} [strokeWidth]
+ */
 class Shape extends Entity{
     #vectors = []
     #scaleMatrix
     #customMatrix = new Matrix([[1,0],[0,1]])
     #originalVectors
+    /**
+     * @param {ConstructorParameters<typeof Entity>[0] & ShapeProperties} properties
+     */
     constructor(properties = {}){
         super(properties)
         this.color = properties.color ?? constants.COLORS.Blue
@@ -105,6 +120,9 @@ class Shape extends Entity{
         return this.#customMatrix
     }
     setOriginalVectors(vectorsArray){
+        if(!vectorsArray){
+            this.#originalVectors = []
+        } 
         this.#originalVectors = vectorsArray
     }
     getOriginalVectors(){
@@ -144,13 +162,194 @@ class Shape extends Entity{
             console.error("Matrix is invalid", matrix)
         }
     }
+    copy(){
+        return Object.assign(new Shape, this)
+    }
+}
+export class Line extends Shape{
+    #start
+    #end
+    /**
+     * @param {ConstructorParameters<typeof Shape>[0] &{
+     *   start?: Coordinates2,
+     *   end?: Coordinates2,
+     *   color?: string
+     * }} properties
+     */
+    constructor(properties = {}){
+        super(properties)
+        this.#start = properties.start ?? new Coordinates2(0,0)
+        this.#end = properties.end ?? new Coordinates2(10,10)
+        this.color = null
+        this.strokeColor = properties.color ?? constants.COLORS.Yellow
+        this.setOriginalVectors([
+            this.#end.subtract(this.#start)
+        ])
+        this.updateVectors()
+    }
+    getAngle(){
+        return Math.atan2(this.getVectors()[0].y, this.getVectors()[0].x)
+    }
+    getStartPoint(){
+        return this.#start
+    }
+    getEndPoint(){
+        return this.#end
+    }
+    setStartAndEndPoint(start, end){
+        this.#start = start
+        this.#end = end
+        this.setOriginalVectors([
+            this.#end.subtract(this.#start)
+        ])
+        this.updateVectors()
+    }
+    moveTo(coords){
+        this.#start = coords
+        this.#end = coords.shift(this.getOriginalVectors()[0])
+    }
+    shift(vector){
+        if(vector.constructor.name == "Vector2"){
+            this.setStartAndEndPoint(
+                this.#start.shift(vector),
+                this.#end.shift(vector)
+            )
+        } else{
+            throw TypeError("'vector' must be a vector", vector)
+        }
+    }
+    draw(ctx){
+        ctx.beginPath();
+        if(this.strokeColor !== null){
+            ctx.strokeStyle = this.strokeColor;
+        }
+        ctx.lineWidth = this.strokeWidth;
+        ctx.moveTo(this.#start.x, this.#start.y);
+        ctx.lineTo(this.getVectors()[0].x + this.#start.x, this.getVectors()[0].y + this.#start.y);
+        ctx.stroke()
+    }
+    getCoordinates2(){
+        return this.#start
+    }
+    copy(){
+        return Object.assign(new Line, this)
+    }
+}
+export class Arrow extends Line{
+    #arrowTipVector
+    #renderedArrowTipVector
+    /**
+     * 
+     * @param {ConstructorParameters<typeof Line>[0] &{
+     * strokeColor?: string
+     * arrowTipScale?: number
+     * }} properties 
+     */
+    constructor(properties = {}){
+        super(properties)
+        this.strokeColor = properties.strokeColor ?? constants.COLORS.Yellow
+        this.arrowTipScale = properties.arrowTipScale ?? 1
+        this.setOriginalVectors([
+            this.getEndPoint().subtract(this.getStartPoint()),
+        ])
+        this.updateVectors()
+        this.#arrowTipVector = [
+            new Vector2(-5*this.arrowTipScale, -5*this.arrowTipScale),
+            new Vector2(-5*this.arrowTipScale, 5*this.arrowTipScale)
+        ]
+        this.#renderedArrowTipVector = [
+            new Vector2(-5*this.arrowTipScale, -5*this.arrowTipScale),
+            new Vector2(-5*this.arrowTipScale, 5*this.arrowTipScale)
+        ]
+    }
+    draw(ctx){
+        ctx.beginPath();
+        if(this.strokeColor !== null){
+            ctx.strokeStyle = this.strokeColor;
+        }
+        ctx.lineWidth = this.strokeWidth;
+        const end = {
+            x: this.getVectors()[0].x + this.getStartPoint().x, 
+            y: this.getVectors()[0].y + this.getStartPoint().y
+        }
+        ctx.moveTo(this.getStartPoint().x, this.getStartPoint().y);
+        ctx.lineTo(end.x, end.y);
+        ctx.stroke()
+        if(this.getVectors()[0].getLength() !== 0){
+            this.drawTip(ctx, end)
+        }
+    }
+    drawTip(ctx, end){
+        // Arrow tip
+        const angle = this.getAngle()
+        const offset = {
+            x: Math.cos(angle + Math.PI/4)*(this.strokeWidth/2),
+            y: Math.sin(angle + Math.PI/4)*(this.strokeWidth/2)
+        }
+        ctx.moveTo(end.x + offset.x, end.y + offset.y)
+        this.rotateArrowTip(angle)
+        ctx.lineTo(end.x + this.#renderedArrowTipVector[0].x, end.y + this.#renderedArrowTipVector[0].y)
+        ctx.moveTo(end.x, end.y)
+        ctx.lineTo(end.x + this.#renderedArrowTipVector[1].x, end.y + this.#renderedArrowTipVector[1].y)
+        ctx.stroke()
+    }
+    rotateArrowTip(rad){
+        for(let i = 0; i < this.#renderedArrowTipVector.length; i ++){
+            let vector = getRotationMatrix(rad).multiply(this.#arrowTipVector[i].toMatrix())
+            this.#renderedArrowTipVector[i].setVector(vector.getMatrix()[0][0], vector.getMatrix()[1][0])
+        }
+    }
+}
+export class Polygon extends Shape{
+    /**
+     * @param {ConstructorParameters<typeof Shape>[0] & {
+     * vectorsArray?: Vector2[]
+     * }} properties 
+     */
+    constructor(properties = {}){
+        super(properties)
+        this.setOriginalVectors(properties.vectorsArray)
+        this.updateVectors()
+    }
+    draw(ctx){
+        try{
+            ctx.beginPath()
+            ctx.lineWidth = this.strokeWidth;
+            const vectors = this.getVectors()
+            for(let i = 0; i < vectors.length; i++){
+                if(i == 0){
+                    ctx.moveTo(vectors[i].x + this.x, vectors[i].y + this.y)
+                }else if(i == vectors.length - 1){
+                    ctx.lineTo(vectors[i].x + this.x, vectors[i].y + this.y - this.strokeWidth/2)
+                }else{
+                    ctx.lineTo(vectors[i].x + this.x, vectors[i].y + this.y)
+                }
+            }
+            if(this.color !== null){
+                ctx.fillStyle = this.color
+                ctx.fill()
+            }
+            ctx.closePath()
+            if(this.strokeColor !== null){
+                ctx.strokeStyle = this.strokeColor;
+                ctx.stroke()
+            }
+        }catch(e){
+            console.error("Can not draw this Entity\n", e)
+        }
+    }
+    copy(){
+        return Object.assign(new Polygon, this)
+    }
 }
 // Tôi đéo biết tại sao Group lại kế thừa từ Shape
-// Nên dùng hàm cập nhật vector của Shape, buồn ngủ quá, rảnh thì sửa
 export class Group{
     #coords = new Coordinates2(0,0)
     #vectors = []
     #entities
+    /**
+     * @param {...Entity} entities
+     */
     constructor(...entities){
         this.#entities = entities
         this.coordsArray = []
@@ -246,8 +445,23 @@ export class Group{
             ctx.restore()
         }
     }
+    copy(){
+        return Object.assign(new Group, this)
+    }
 }
 export class Text extends Entity{
+    /**
+   * @param {ConstructorParameters<typeof Entity>[0] &{
+   *   text?: string,
+   *   textAlign?: "center" | "right" | "left",
+   *   fontFamily?: string,
+   *   fontSize?: number,
+   *   textBaseline?: "top" | "hanging" | "middle" | "alphabetic" | "ideographic" | "bottom",
+   *   color?: string,
+   *   strokeColor?: string,
+   *   isYFlip?: boolean
+   * }} properties
+   */
     constructor(properties = {}){
         super(properties)
         this.text = properties.text ?? "New Text"
@@ -256,15 +470,18 @@ export class Text extends Entity{
         this.fontSize = properties.fontSize ?? 25
         this.textBaseline = properties.textBaseline ?? "middle"
         this.color= properties.color ?? constants.COLORS.Blue
-        this.strokeColor = properties.strokeColor
+        this.strokeColor = properties.strokeColor ?? "transparent"
         this.isYFlip = properties.isYFlip ?? true
+    }
+    copy(){
+        return Object.assign(new Text, this)
     }
     draw(ctx){
         ctx.font = `${this.fontSize}px ${this.fontFamily}`
         ctx.textAlign = this.textAlign
         ctx.textBaseline = this.textBaseline
         ctx.fillStyle = this.color
-        ctx.strokeStyle = this.strokeColor ?? "transparent"
+        ctx.strokeStyle = this.strokeColor
         if(this.isYFlip){
             ctx.translate(this.x, this.y)
             ctx.scale(1, -1)
@@ -293,6 +510,23 @@ export class Graph extends Shape{
     #xAxisTicks = [] ; #yAxisTicks = []
     #xTicks = new Group()
     #yTicks = new Group()
+    /**
+     * @param {ConstructorParameters<typeof Shape>[0] &{
+     * showNumberMarks?: boolean,
+     * showTickMarks?: boolean,
+     * tickSize?: number,
+     * stepDensity?: number,
+     * plotColor?: string,
+     * isYFlip?: boolean
+     * pxPerUnit?: [number, number]
+     * xRange?: [number, number]
+     * yRange?: [number, number]
+     * xLabel?: string
+     * yLabel?: string
+     * labelColor?: string
+     * labelSize?: number
+     * }} properties 
+     */
     constructor(properties = {}){
         super(properties)
         this.showNumberMarks = properties.showNumberMarks ?? true
@@ -571,120 +805,19 @@ export class Graph extends Shape{
         this.drawGraph(ctx)
         this.#drawTickMarks(ctx)
     }
-}
-export class Line extends Shape{
-    #start
-    #end
-    constructor(properties = {}){
-        super(properties)
-        this.#start = properties.start ?? new Coordinates2(0,0)
-        this.#end = properties.end ?? new Coordinates2(10,10)
-        this.color = null
-        this.strokeColor = properties.color ?? constants.COLORS.Yellow
-        this.setOriginalVectors([
-            this.#end.subtract(this.#start)
-        ])
-        this.updateVectors()
-    }
-    getAngle(){
-        return Math.atan2(this.getVectors()[0].y, this.getVectors()[0].x)
-    }
-    getStartPoint(){
-        return this.#start
-    }
-    getEndPoint(){
-        return this.#end
-    }
-    setStartAndEndPoint(start, end){
-        this.#start = start
-        this.#end = end
-        this.setOriginalVectors([
-            this.#end.subtract(this.#start)
-        ])
-        this.updateVectors()
-    }
-    moveTo(coords){
-        this.#start = coords
-        this.#end = coords.shift(this.getOriginalVectors()[0])
-    }
-    shift(vector){
-        if(vector.constructor.name == "Vector2"){
-            this.setStartAndEndPoint(
-                this.#start.shift(vector),
-                this.#end.shift(vector)
-            )
-        } else{
-            throw TypeError("'vector' must be a vector", vector)
-        }
-    }
-    draw(ctx){
-        ctx.beginPath();
-        if(this.strokeColor !== null){
-            ctx.strokeStyle = this.strokeColor;
-        }
-        ctx.lineWidth = this.strokeWidth;
-        ctx.moveTo(this.#start.x, this.#start.y);
-        ctx.lineTo(this.getVectors()[0].x + this.#start.x, this.getVectors()[0].y + this.#start.y);
-        ctx.stroke()
-    }
-    getCoordinates2(){
-        return this.#start
+    copy(){
+        return Object.assign(new Graph, this)
     }
 }
-export class Arrow extends Line{
-    #arrowTipVector
-    #renderedArrowTipVector
-    constructor(properties = {}){
-        super(properties)
-        this.strokeColor = properties.strokeColor ?? constants.COLORS.Yellow
-        this.arrowTipScale = properties.arrowTipScale ?? 1
-        this.setOriginalVectors([
-            this.getEndPoint().subtract(this.getStartPoint()),
-        ])
-        this.updateVectors()
-        this.#arrowTipVector = [
-            new Vector2(-5*this.arrowTipScale, -5*this.arrowTipScale),
-            new Vector2(-5*this.arrowTipScale, 5*this.arrowTipScale)
-        ]
-        this.#renderedArrowTipVector = [
-            new Vector2(-5*this.arrowTipScale, -5*this.arrowTipScale),
-            new Vector2(-5*this.arrowTipScale, 5*this.arrowTipScale)
-        ]
-    }
-    draw(ctx){
-        ctx.beginPath();
-        if(this.strokeColor !== null){
-            ctx.strokeStyle = this.strokeColor;
-        }
-        ctx.lineWidth = this.strokeWidth;
-        const end = {
-            x: this.getVectors()[0].x + this.getStartPoint().x, 
-            y: this.getVectors()[0].y + this.getStartPoint().y
-        }
-        ctx.moveTo(this.getStartPoint().x, this.getStartPoint().y);
-        ctx.lineTo(end.x, end.y);
-        ctx.stroke()
-        if(this.getVectors()[0].getLength() !== 0){
-            this.drawTip(ctx, end)
-        }
-    }
-    drawTip(ctx, end){
-        // Arrow tip
-        this.rotateArrowTip(this.getAngle())
-        ctx.moveTo(end.x, end.y)
-        ctx.lineTo(end.x + this.#renderedArrowTipVector[0].x, end.y + this.#renderedArrowTipVector[0].y)
-        ctx.moveTo(end.x, end.y)
-        ctx.lineTo(end.x + this.#renderedArrowTipVector[1].x, end.y + this.#renderedArrowTipVector[1].y)
-        ctx.stroke()
-    }
-    rotateArrowTip(rad){
-        for(let i = 0; i < this.#renderedArrowTipVector.length; i ++){
-            let vector = getRotationMatrix(rad).multiply(this.#arrowTipVector[i].toMatrix())
-            this.#renderedArrowTipVector[i].setVector(vector.getMatrix()[0][0], vector.getMatrix()[1][0])
-        }
-    }
-}
+
 export class Rectangle extends Shape{
+    /**
+     * 
+     * @param {{
+     * width?: number,
+     * height?: number
+     * }} properties 
+     */
     constructor(properties = {}){
         super(properties)
         this.width = properties.width ?? 50
@@ -735,9 +868,22 @@ export class Rectangle extends Shape{
             console.error("Can not draw this Entity\n", e)
         }
     }
+    copy(){
+        return Object.assign(new Rectangle, this)
+    }
 }
 export class Arc extends Shape{
     #renderRadius
+    /**
+     * 
+     * @param {ConstructorParameters<typeof Shape>[0] &{
+     * radius?: number,
+     * startAngle?: number,
+     * endAngle?: number,
+     * strokeColor?: string,
+     * color?: string
+     * }} properties 
+     */
     constructor(properties = {}){
         super(properties)
         this.radius = properties.radius ?? 25
@@ -770,13 +916,26 @@ export class Arc extends Shape{
             console.error("Can not draw this Entity");
         }
     }
+    copy(){
+        return Object.assign(new Arc, this)
+    }
 }
 export class Circle extends Arc{
+    /**
+     * @param {ConstructorParameters<typeof Arc>[0] &{
+     * radius?: number,
+     * strokeColor?: string,
+     * color?: string
+     * }} properties 
+     */
     constructor(properties = {}){
         super(properties)
         this.startAngle = 0
         this.endAngle = Math.PI*2
         this.color = properties.color ?? constants.COLORS.Blue
         this.strokeColor = properties.strokeColor ?? null
+    }
+    copy(){
+        return Object.assign(new Circle, this)
     }
 }

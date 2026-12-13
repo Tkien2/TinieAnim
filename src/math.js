@@ -1,6 +1,10 @@
 export class Matrix{
     #matrix
     #isValid = true
+    /**
+     * 
+     * @param {number[][]} matrix 
+     */
     constructor(matrix){
         this.#matrix = matrix
         this.#checkMatrix()
@@ -83,6 +87,11 @@ export class Matrix{
     }
 }
 export class Vector2{
+    /**
+     * 
+     * @param {number} x 
+     * @param {number} y 
+     */
     constructor(x,y){
         this.x = x
         this.y = y
@@ -129,6 +138,11 @@ export class Vector2{
     }
 }
 export class Coordinates2{
+    /**
+     * 
+     * @param {number} x 
+     * @param {number} y 
+     */
     constructor(x,y){
         this.x = x
         this.y = y
@@ -227,7 +241,7 @@ export function getDerivative(func, x){
  * y = ax + b
  * @param {function} func 
  * @param {number} x
- * @returns {object} {a, b}
+ * @returns {{number, number}} {a, b}
  */
 export function getTangent(func, x){
     const a = getDerivative(func, x)

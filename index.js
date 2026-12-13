@@ -11,9 +11,10 @@ export {
     Arrow, 
     Group, 
     Graph, 
-    Text
+    Text,
+    Polygon
 } from "./src/shapes.js"
 export {Vector2, Coordinates2, Matrix} from "./src/math.js"
-export {createScreen, Render} from "./src/render.js"
+export {createScreen, Scene} from "./src/render.js"
 export {animation} from "./src/animation.js"
 export {COLORS} from "./src/constants.js"

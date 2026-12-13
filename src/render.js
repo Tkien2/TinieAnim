@@ -16,7 +16,7 @@ export function createScreen(width, height, parent = null, position = "beforeend
         ctx: canvas.getContext("2d")
     }
 }
-export class Render {
+export class Scene {
     //Chỉnh toạ độ thì sửa toạ độ này, tránh tạo nhiều object
     #lastTimestamp = 0
     #isPlaying = false
@@ -25,6 +25,10 @@ export class Render {
     #backgroundColor = "white"
     #updateFunctions = []
     #dt = 0
+    /**
+     * 
+     * @param {HTMLElement} canvas 
+     */
     constructor(canvas){
         this.ctx = canvas.getContext("2d")
         this.canvas = canvas
@@ -48,12 +52,9 @@ export class Render {
             }
         }
     }
-    copy(){
-        return this
-    }
     render(){
         this.clear()
-        this.paintBackgroundColor()
+        this.#paintBackgroundColor()
         for(let e of this.#entities){
             try{
                 this.ctx.save()
@@ -111,7 +112,7 @@ export class Render {
     setBackgroundColor(color){
         this.#backgroundColor = color
     }
-    paintBackgroundColor(){
+    #paintBackgroundColor(){
         this.ctx.fillStyle = this.#backgroundColor
         this.ctx.fillRect(
             0,0,
@@ -148,9 +149,9 @@ export class Render {
             console.error("updateFunction must be a function")
         }
     }
-    async wait(ms){
+    async wait(s){
         return new Promise((resolve)=>{
-            setTimeout(resolve, ms)
+            setTimeout(resolve, s*1000)
         })
     }
     //Công thức chung: [giá trị đầu] + [biến thiên]*[tiến độ]
@@ -209,6 +210,15 @@ export class Render {
             entity.transform(m)
         }, duration, timingFunc)
     }
+    /**
+     * 
+     * @param {Object} entity 
+     * @param {Coordinates2} start 
+     * @param {Coordinates2} end 
+     * @param {number} duration 
+     * @param {"LINEAR" | "EASE_OUT" | "EASE_IN_OUT" | "EASE_IN"} timingFunc
+     * Only works for `Line` and `Arrow`
+     */
     async setStartAndEndPoint(entity, start, end, duration = 1, timingFunc){
         if(entity.constructor.name === "Line" || entity.constructor.name === "Arrow"){
             const start0 = entity.getStartPoint()
@@ -227,5 +237,8 @@ export class Render {
                 entity.setStartAndEndPoint(coords1,coords2)
             }, duration, timingFunc)
         }
+    }
+    copy(){
+        return Object.assign(new Scene, this)
     }
 }
