@@ -21,7 +21,7 @@ Documentation is not completed.
 |`getCustomMatrix()`|`getTransformationMatrix()`|	Improved readability|
 - **Polygon**: Added `reshape()` method
 - **Graph**: Fixed a rendering bug
-- **Group**: Added l2c() (local-to-canvas) and c2l() (canvas-to-local) methods; improved child entity handlin
+- **Group**: Added `l2c()` (local-to-canvas) and `c2l()` (canvas-to-local) methods; improved child entity handling.
 # Introduction
 A solo project by TKien2.
 
