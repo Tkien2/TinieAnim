@@ -199,7 +199,7 @@ export class Scene {
     }
     async transform(entity, matrix, duration = 1, timingFunc = animation.EASE_IN_OUT){
         let m = new Matrix([[0,0],[0,0]])
-        const entityMatrix = entity.getCustomMatrix()
+        const entityMatrix = entity.getTransformationMatrix()
         await this.#changeProperties((easedProgress)=>{
             for(let r = 0; r < entityMatrix.getMatrix().length; r++){
                 for(let c = 0; c < entityMatrix.getMatrix()[r].length; c++){

@@ -5,7 +5,8 @@ export const COLORS = {
     Orange: "#FFA538",
     Yellow: "#FFFC38",
     Green: "#38FF3B",
-    Blue: "#385DFF",
+    Blue: "#4180ff",
     Purple: "#9B38FF",
-    Void: "#141516",
+    Void: "#161618",
+    Transparent: "transparent"
 }

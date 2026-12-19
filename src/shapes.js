@@ -36,6 +36,7 @@ class Entity {
         this.entityName = properties.entityName ?? "TinieEntity"
         this.id = -1
         this.#rotationAngle = 0
+        this.group = null
     }
     scale(k){
         if (Number.isFinite(k)){
@@ -72,14 +73,20 @@ class Entity {
     shift(vector){
         this.x += vector.x
         this.y += vector.y
+        this.group?._markDirty()
     }
     moveTo(coords){
         this.x = coords.x
         this.y = coords.y
+        this.group?._markDirty()
     }
     draw(){
         console.error("This Entity does not have draw function")
     }
+    /**
+     * Dead code
+     * @param {number} id 
+     */
     setId(id){
         if(typeof(id) == "number"){
             if(id >=-1){
@@ -116,12 +123,14 @@ class Shape extends Entity{
         this.strokeWidth = properties.strokeWidth ?? 2
         this.#scaleMatrix = new Matrix([[this.getScale(),0],[0,this.getScale()]])
     }
-    getCustomMatrix(){
+    getTransformationMatrix(){
         return this.#customMatrix
     }
     setOriginalVectors(vectorsArray){
         if(!vectorsArray){
             this.#originalVectors = []
+            console.warn(`${this.constructor.name}:`,"Can not get vectors array")
+            return
         } 
         this.#originalVectors = vectorsArray
     }
@@ -311,6 +320,13 @@ export class Polygon extends Shape{
         this.setOriginalVectors(properties.vectorsArray)
         this.updateVectors()
     }
+    reshape(vectorsArray){
+        if(Array.isArray(vectorsArray)){
+            this.setOriginalVectors(vectorsArray)
+        } else{
+            throw new TypeError("vectorArray must be an array: ", vectorsArray)
+        }
+    }
     draw(ctx){
         try{
             ctx.beginPath()
@@ -320,7 +336,7 @@ export class Polygon extends Shape{
                 if(i == 0){
                     ctx.moveTo(vectors[i].x + this.x, vectors[i].y + this.y)
                 }else if(i == vectors.length - 1){
-                    ctx.lineTo(vectors[i].x + this.x, vectors[i].y + this.y - this.strokeWidth/2)
+                    ctx.lineTo(vectors[i].x + this.x, vectors[i].y + this.y)
                 }else{
                     ctx.lineTo(vectors[i].x + this.x, vectors[i].y + this.y)
                 }
@@ -347,19 +363,28 @@ export class Group{
     #coords = new Coordinates2(0,0)
     #vectors = []
     #entities
+    #dirty = false
     /**
      * @param {...Entity} entities
      */
     constructor(...entities){
         this.#entities = entities
+        this.group = null
         this.coordsArray = []
-        this.updateCoordsArray(this.#entities)
+        this.#updateCoordsArray(this.#entities)
         this.updateCoordinates()
         this.updateVectors()
     }
+    _markDirty(){
+        this.#dirty = true
+    }
+    /**
+     * Update child entities coordinates for transformations
+     */
     updateAll(){
-        this.updateCoordsArray(this.#entities)
+        this.#updateCoordsArray(this.#entities)
         this.updateVectors()
+        this.#dirty = false
     }
     updateVectors(){
         this.#vectors = []
@@ -368,6 +393,7 @@ export class Group{
         }
     }
     updateCoordinates(){
+        if(this.#dirty){this.updateAll()}
         if(this.coordsArray.length == 0){
             this.#coords.setCoordinates2(0,0)
             return
@@ -395,16 +421,20 @@ export class Group{
     addEntities(...entities){
         for(const entity of entities){
             this.#entities.push(entity)
+            entity.group = this
         }
         this.updateAll()
     }
     clearEntities(){
+        for(const entity of this.#entities){
+            entity.group = null
+        }
         this.#entities = []
-        this.updateCoordsArray(this.#entities)
+        this.#updateCoordsArray(this.#entities)
     }
-    updateCoordsArray(...entities){
+    #updateCoordsArray(entities){
         this.coordsArray = []
-        for(const entity of entities[0]){
+        for(const entity of entities){
             if(entity.x !== null && entity.y !== null){
                 this.coordsArray.push(entity.getCoordinates2())
             }
@@ -417,26 +447,43 @@ export class Group{
     }
     shift(vector){
         if(vector.constructor.name == "Vector2"){
+            if(this.#dirty){this.updateAll()}
             this.#coords =this.#coords.shift(vector)
             for(const entity of this.#entities){
                 entity.shift(vector)
                 console.log(entity.x);
             }
             this.updateAll()
+            this.group?._markDirty()
         } else{
             throw TypeError("'vector' must be a vector", vector)
         }
     }
     moveTo(coordinates){
         if(coordinates.constructor.name == "Coordinates2"){
+            if(this.#dirty){this.updateAll()}
             this.#coords = coordinates
             for(let i = 0; i < this.#entities.length; i++){
                 this.#entities[i].moveTo(coordinates.shift(this.#vectors[i]))
             }
             this.updateAll()
+            this.group?._markDirty()
         } else{
             throw TypeError("'coordinates' must be a coordinates", coordinates)
         }
+    }
+    /**
+     * Local coordinates to canvas coordinates.
+     * @param {Coordinates2} coords 
+     * @returns {Coordinates2}
+     */
+    l2c(coords){
+        const gCoords = this.getCoordinates2()
+        return new Coordinates2(coords.x + gCoords.x, coords.y + gCoords.y)
+    }
+    c2l(coords){
+        const gCoords = this.getCoordinates2()
+        return new Coordinates2(coords.x - gCoords.x, coords.y - gCoords.y)
     }
     draw(ctx){
         for(const entity of this.#entities){
@@ -579,12 +626,22 @@ export class Graph extends Shape{
         }
     }
     //graph2canvas nếu quên
+    /**
+     * Graph coordinates to canvas coordinates
+     * @param {Coordinates2} coords 
+     * @returns {Coordinates2}
+     */
     g2c(coords){
         return new Coordinates2(
             coords.x*this.pxPerUnit[0] + this.x,
             coords.y*this.pxPerUnit[1] + this.y
         )
     }
+    /**
+     * Canvas coordinates to graph coordinates
+     * @param {Coordinates2} coords 
+     * @returns {Coordinates2}
+     */
     c2g(coords){
         return new Coordinates2(
             (coords.x - this.x)/this.pxPerUnit[0],
@@ -596,6 +653,9 @@ export class Graph extends Shape{
         let xStep = originalXStep
         function getXStep(derivative){
             derivative = Math.abs(derivative)
+            if(!Number.isFinite(derivative)){
+                return originalXStep / 10
+            }
             return Math.max(originalXStep*(1/(derivative + 1)), originalXStep/10)
         }
         const threshold = 0.8/this.pxPerUnit[1] //unit
@@ -813,7 +873,7 @@ export class Graph extends Shape{
 export class Rectangle extends Shape{
     /**
      * 
-     * @param {{
+     * @param {ConstructorParameters<typeof Shape>[0] & {
      * width?: number,
      * height?: number
      * }} properties 
