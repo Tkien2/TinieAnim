@@ -1,7 +1,7 @@
 {
   "name": "tinieanim",
   "version": "0.6.1-alpha",
-  "description": "A JavaScript animation library",
+  "description": "A JavaScript mathematical animation library",
   "main": "./index.js",
   "exports": "./index.js",
   "scripts": {

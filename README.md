@@ -18,7 +18,7 @@ Documentation is uncompleted.
 # Minor Updates
 - **Graph**: Fixed a bug
 - **Group**: Fixed a child entities handling bug
-- Better documentation
+- More documentation
 # Introduction
 A solo project by TKien2.
 
