@@ -8,7 +8,7 @@ Typically defined as the vectors from the center to the vertices. Wait, what abo
 |`strokeColor`|`string`|The color of the shape's outline|
 |`strokeWidth`|`number`|The width of the shape's outline, in pixels|
 
-|Function|Return|Description|
+|Method|Return|Description|
 |-|-|-|
 |`getTransformationMatrix()`|`Matrix`|Gets transformation matrix|
 |`getOriginalVectors()`|`Vector2[]`|Gets the original vectors that define a shape|

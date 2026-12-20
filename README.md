@@ -13,15 +13,12 @@ This library is currently **unstable**.
 
 **Not recommended** for production use.
 
-Documentation is not completed.
+Documentation is uncompleted.
 
-# Major Updates
-|v0.5.0-alpha|v0.6.0-alpha|Reason|
-|-|-|-|
-|`getCustomMatrix()`|`getTransformationMatrix()`|	Improved readability|
-- **Polygon**: Added `reshape()` method
-- **Graph**: Fixed a rendering bug
-- **Group**: Added `l2c()` (local-to-canvas) and `c2l()` (canvas-to-local) methods; improved child entity handling.
+# Minor Updates
+- **Graph**: Fixed a bug
+- **Group**: Fixed a child entities handling bug
+- Better documentation
 # Introduction
 A solo project by TKien2.
 

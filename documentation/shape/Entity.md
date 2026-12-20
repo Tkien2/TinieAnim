@@ -6,7 +6,7 @@ Oh, that's something.
 |`x`|`number`|The x coordinate of an entity|
 |`y`|`number`|The y coordinate of an entity|
 
-|Function|Return|Description|
+|Method|Return|Description|
 |-|-|-|
 |`scale()`|-|Scales the entity by the specified factor.|
 |`getScale()`|`number`|Gets scale factor|

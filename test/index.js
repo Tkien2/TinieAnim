@@ -5,31 +5,27 @@ const canvas = TinieAnim.createScreen(500,400)
 // canvas.ctx: CanvasRenderingContext2D
 
 // Create a new Scene (I call it Render, dont ask me why)
-const render = new TinieAnim.Scene(canvas.element)
-render.setBackgroundColor(TinieAnim.COLORS.Void)
+const scene = new TinieAnim.Scene(canvas.element)
+scene.setBackgroundColor(TinieAnim.COLORS.Void)
 // Create a rectangle
 const rect = new TinieAnim.Rectangle({
-    x: 200, y: 200
+    x: 200, y: 200, color: TinieAnim.COLORS.Red
 })
-const p = new TinieAnim.Polygon({
-    x: 130, y: 230,
-    vectorsArray: [
-        new TinieAnim.Vector2(50, 50),
-        new TinieAnim.Vector2(80, -80),
-        new TinieAnim.Vector2(0, -80),
-        new TinieAnim.Vector2(-60, 0)
-    ],
-    strokeWidth: 20, strokeColor: TinieAnim.COLORS.Orange
+const p = new TinieAnim.Rectangle({
+    x: 100, y: 350
 })
-// updater will repeat codes every new frame
-const updater = (dt)=>{
-    // vector*time = displacement
-    rect.shift(new TinieAnim.Vector2(25, 0).multiply(dt))
-}
-render.addUpdater(updater)
-
-// Add rectangle to Render
-render.addEntities(p)
-
+const pivot = new TinieAnim.Circle({
+    radius: 3, color: TinieAnim.COLORS.Yellow
+})
+const gr = new TinieAnim.Group(rect, p)
+scene.addUpdater(()=>{
+    pivot.moveTo(gr.getCoordinates2())
+})
+scene.addEntities(gr,pivot)
 // Render first frame
-render.render()
+scene.render()
+scene.play()
+
+await scene.shift(rect, new TinieAnim.Vector2(120,20), 1)
+await scene.moveTo(gr, new TinieAnim.Coordinates2(200, 100), 2)
+scene.pause()

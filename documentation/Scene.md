@@ -4,7 +4,7 @@ Contains entities that will be rendered.
 |-|-|-|
 |`canvas`|`HTMLElement`|Canvas element|
 
-|Function|Return|Description|
+|Method|Return|Description|
 |-|-|-|
 |`getEntities()`|`Entity[]`|Returns all entities in the scene|
 |`addEntities()`|-|Adds multiple entities to the scene|

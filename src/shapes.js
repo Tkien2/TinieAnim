@@ -69,6 +69,7 @@ class Entity {
     setCoordinates2(coords2){
         this.x = coords2.x
         this.y = coords2.y
+        this.group?._markDirty()
     }
     shift(vector){
         this.x += vector.x
@@ -76,8 +77,7 @@ class Entity {
         this.group?._markDirty()
     }
     moveTo(coords){
-        this.x = coords.x
-        this.y = coords.y
+        this.setCoordinates2(coords)
         this.group?._markDirty()
     }
     draw(){
@@ -374,6 +374,7 @@ export class Group{
         this.#updateCoordsArray(this.#entities)
         this.updateCoordinates()
         this.updateVectors()
+        this.#updateGroupProperty()
     }
     _markDirty(){
         this.#dirty = true
@@ -381,6 +382,13 @@ export class Group{
     /**
      * Update child entities coordinates for transformations
      */
+    #updateGroupProperty(){
+        for(const entity of this.#entities){
+            if(entity){
+                entity.group = this
+            }
+        }
+    }
     updateAll(){
         this.#updateCoordsArray(this.#entities)
         this.updateVectors()
@@ -461,6 +469,7 @@ export class Group{
     }
     moveTo(coordinates){
         if(coordinates.constructor.name == "Coordinates2"){
+            // console.log(this.#dirty);
             if(this.#dirty){this.updateAll()}
             this.#coords = coordinates
             for(let i = 0; i < this.#entities.length; i++){
@@ -735,11 +744,11 @@ export class Graph extends Shape{
                         end: this.#plot[i], color: this.plotColor,
                         strokeWidth: this.strokeWidth
                     }),
-                    // new Circle({
-                    //     color: constants.COLORS.Red,
-                    //     radius: 3,
-                    //     x: this.#plot[i].x, y: this.#plot[i].y
-                    // })
+                    new Circle({
+                        color: constants.COLORS.Red,
+                        radius: 3,
+                        x: this.#plot[i].x, y: this.#plot[i].y
+                    })
                 )
             }
         }
@@ -784,7 +793,6 @@ export class Graph extends Shape{
                     this.#xTicks.addEntities(
                         new Text({
                             color: this.color,
-                            fontSize: 15,
                             x: tickCoords.x,
                             y: tickCoords.y - this.tickSize,
                             textBaseline: "top",
@@ -793,10 +801,9 @@ export class Graph extends Shape{
                         })
                     )
                 } else{
-                    this.#xTicks.addEntities(
+                    this.#yTicks.addEntities(
                         new Text({
                             color: this.color,
-                            fontSize: 15,
                             y: tickCoords.y,
                             x: tickCoords.x + this.tickSize,
                             textAlign: "left",
