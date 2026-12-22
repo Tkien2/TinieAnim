@@ -16,11 +16,12 @@ This library is currently **unstable**.
 Documentation is uncompleted.
 
 # Minor Updates
-- **Graph**: Fixed a bug
-- **Group**: Fixed a child entities handling bug
-- More documentation
+- **Graph**: Added scientific notation, improved rendering graph algorithm
 # Introduction
 A solo project by TKien2.
+
+# Known issue
+- **Graph**: can not `shift()` or `moveTo()`
 
 I didn't create this library for any grand purpose. I was simply bored and wanted to build something of my own, something that I could share with others.
 

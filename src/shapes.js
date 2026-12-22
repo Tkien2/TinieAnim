@@ -4,7 +4,8 @@ import {
     Matrix, 
     Vector2, 
     getTangent, 
-    getNiceStep 
+    getNiceStep,
+    toScientificNotation
 } from "./math.js"
 /*
 Trong trường hợp bản thân đọc lại code và đếch hiểu gì:
@@ -581,6 +582,11 @@ export class Graph extends Shape{
      * yLabel?: string
      * labelColor?: string
      * labelSize?: number
+     * scientificNotation?: {
+     *     enable: boolean,
+     *     decimal: number,
+     *     threshold: number
+     * }
      * }} properties 
      */
     constructor(properties = {}){
@@ -598,6 +604,12 @@ export class Graph extends Shape{
         this.yLabel = properties.yLabel ?? ""
         this.labelColor = properties.labelColor ?? this.color
         this.labelSize = properties.labelSize ?? 20
+        if (!properties.scientificNotation){properties.scientificNotation={}}
+        this.scientificNotation = {
+            enable: properties.scientificNotation.enable ?? true,
+            threshold: properties.scientificNotation.threshold ?? 3,
+            decimal: properties.scientificNotation.decimal ?? 2
+        }
         this.setAxis()
         this.setNiceStep(this.stepDensity)
         this.#addTickMarks()
@@ -658,16 +670,17 @@ export class Graph extends Shape{
         )
     }
     #createPoints(){
+        const xyRatio = this.pxPerUnit[0]/this.pxPerUnit[1]
         const originalXStep = 1/this.pxPerUnit[0]
         let xStep = originalXStep
         function getXStep(derivative){
-            derivative = Math.abs(derivative)
+            derivative = Math.abs(derivative)*xyRatio
             if(!Number.isFinite(derivative)){
                 return originalXStep / 10
-            }
+            }            
             return Math.max(originalXStep*(1/(derivative + 1)), originalXStep/10)
         }
-        const threshold = 0.8/this.pxPerUnit[1] //unit
+        const threshold = 1/this.pxPerUnit[1] //unit
         let tangent = getTangent(this.#func, this.xRange[0])
         let factors = {
             a: tangent.a, b: tangent.b
@@ -696,7 +709,7 @@ export class Graph extends Shape{
             let g = factors.a*x + factors.b
             let f = this.#func(x)
             let delta = Math.abs(g-f)
-            const isInRange = f >= this.yRange[0] && f <= this.yRange[1]
+            const isInRange = f >= this.yRange[0] - 3/this.pxPerUnit[1] && f <= this.yRange[1] + 3/this.pxPerUnit[1]
             const lastCoords = this.#plot[this.#plot.length - 1]
             if(
                 ((delta >= threshold &&
@@ -744,13 +757,20 @@ export class Graph extends Shape{
                         end: this.#plot[i], color: this.plotColor,
                         strokeWidth: this.strokeWidth
                     }),
-                    new Circle({
-                        color: constants.COLORS.Red,
-                        radius: 3,
-                        x: this.#plot[i].x, y: this.#plot[i].y
-                    })
+                    // new Circle({
+                    //     color: constants.COLORS.Red,
+                    //     radius: 3,
+                    //     x: this.#plot[i].x, y: this.#plot[i].y
+                    // })
                 )
             }
+            // this.#graph.addEntities(
+            //     new Circle({
+            //             color: constants.COLORS.Red,
+            //             radius: 3,
+            //             x: this.#plot[i].x, y: this.#plot[i].y
+            //         })
+            // )
         }
     }
     #updatePlot(){
@@ -790,24 +810,33 @@ export class Graph extends Shape{
         function addNumber(tickCoords, isX = true){
             if(this.showNumberMarks){
                 if(isX){
+                    const rawValue = ((tickCoords.x - this.x)/(this.pxPerUnit[0]))
+                    const value = this.scientificNotation.enable ? 
+                    toScientificNotation(rawValue, this.scientificNotation.threshold, this.scientificNotation.decimal) :
+                    rawValue
                     this.#xTicks.addEntities(
                         new Text({
                             color: this.color,
+                            fontSize: 15,
                             x: tickCoords.x,
                             y: tickCoords.y - this.tickSize,
                             textBaseline: "top",
-                            text: `${((tickCoords.x - this.x)/(this.pxPerUnit[0]))}`,
+                            text: `${value}`,
                             fontSize: this.labelSize
                         })
                     )
                 } else{
+                    const rawValue = ((tickCoords.y - this.y)/(this.pxPerUnit[1]))
+                    const value = this.scientificNotation.enable ? 
+                    toScientificNotation(rawValue, this.scientificNotation.threshold, this.scientificNotation.decimal) :
+                    rawValue
                     this.#yTicks.addEntities(
                         new Text({
                             color: this.color,
                             y: tickCoords.y,
-                            x: tickCoords.x + this.tickSize,
-                            textAlign: "left",
-                            text: `${((tickCoords.y - this.y)/(this.pxPerUnit[1]))}`,
+                            x: tickCoords.x - this.tickSize,
+                            textAlign: "right",
+                            text: `${value}`,
                             fontSize: this.labelSize
                         })
                     )

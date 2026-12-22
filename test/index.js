@@ -8,24 +8,14 @@ const canvas = TinieAnim.createScreen(500,400)
 const scene = new TinieAnim.Scene(canvas.element)
 scene.setBackgroundColor(TinieAnim.COLORS.Void)
 // Create a rectangle
-const rect = new TinieAnim.Rectangle({
-    x: 200, y: 200, color: TinieAnim.COLORS.Red
+const graph = new TinieAnim.Graph({
+    xRange: [0, 10],
+    yRange: [-2,11],
+    pxPerUnit: [20, 20],
+    x: 30, y: 100,
+    stepDensity: 2
 })
-const p = new TinieAnim.Rectangle({
-    x: 100, y: 350
-})
-const pivot = new TinieAnim.Circle({
-    radius: 3, color: TinieAnim.COLORS.Yellow
-})
-const gr = new TinieAnim.Group(rect, p)
-scene.addUpdater(()=>{
-    pivot.moveTo(gr.getCoordinates2())
-})
-scene.addEntities(gr,pivot)
-// Render first frame
+graph.setFunction(x => 1/x)
+graph.shift(new TinieAnim.Vector2(20, 0))
+scene.addEntities(graph)
 scene.render()
-scene.play()
-
-await scene.shift(rect, new TinieAnim.Vector2(120,20), 1)
-await scene.moveTo(gr, new TinieAnim.Coordinates2(200, 100), 2)
-scene.pause()

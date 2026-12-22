@@ -1,3 +1,4 @@
+import { superscript } from "./constants.js"
 export class Matrix{
     #matrix
     #isValid = true
@@ -247,4 +248,25 @@ export function getTangent(func, x){
     const a = getDerivative(func, x)
     const y = func(x)
     return {a: a, b: -a*x + y}
+}
+export function toScientificNotation(x, threshold = 9, decimal = 6){
+    let a = 0
+    let b = 0
+    if (x/(10**threshold) >= 1){
+        b = Math.floor(Math.log10(x))
+        a = Math.round(x/(10**b)*(10**decimal))/(10**decimal)
+        if(Number.isNaN(a) || Number.isNaN(b)){
+            return 'ERROR'
+        }
+        b = [...String(b)].map(c => superscript[c] ?? c).join("")
+        if(a != 1){
+            return `${a}×10${b}`
+        } else{
+            return `10${b}`
+        }
+    } else if(x === Infinity || typeof x !== 'number'){
+        return 'ERROR'
+    } else{
+        return x
+    }
 }
