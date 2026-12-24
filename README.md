@@ -15,13 +15,27 @@ This library is currently **unstable**.
 
 Documentation is uncompleted.
 
-# Minor Updates
-- **Graph**: Added scientific notation, improved rendering graph algorithm
+# MAJOR Updates
+|v0.7.0-alpha|v0.8.0-alpha|Reason|
+|-|-|-|
+|methods|getters and setters|I did not know Javascript has getter and setter. See full [changelog](./CHANGELOG.md) for more information. Sorry for the sudden changes!|
+- **Polygon**:
+    - Supports both `Array` and `Vector2`.
+        ```javascript
+        const p = new Polygon({
+            vectorsArray: [
+                [10,20],
+                [30, 40],
+                new Vector2(29, 20),
+                [-10, -20]
+            ]
+        })
+        ```
+- **Shape**:
+    - Added `translateOrigin()`: Translates the polygon's local origin by the specified offset vector. 
+- **Graph**: Improved performance
 # Introduction
 A solo project by TKien2.
-
-# Known issue
-- **Graph**: can not `shift()` or `moveTo()`
 
 I didn't create this library for any grand purpose. I was simply bored and wanted to build something of my own, something that I could share with others.
 
@@ -33,3 +47,17 @@ Thanks for stopping by. I hope you have fun!
 ```
 npm i tinieanim
 ```
+# Update
+```
+npm install tinieanim@latest
+```
+
+# Documentation (v0.7.0-alpha)
+- [Quick start](./documentation/quick_start/createScene.md)
+- [Scene](./documentation/Scene.md)
+- Shapes
+    - [Entity](./documentation/shape/Entity.md)
+    - [Shape](./documentation/shape/Shape.md)
+    - [Line](./documentation/shape/Line.md)
+    - [Arrow](./documentation/shape/Arrow.md)
+    - [Polygon](./documentation/shape/Polygon.md)

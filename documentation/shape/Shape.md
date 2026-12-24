@@ -15,6 +15,7 @@ Typically defined as the vectors from the center to the vertices. Wait, what abo
 |`getVectors()`|`Vector2[]`|Gets the vectors that define a shape after transformations|
 |`resetVectors()`|-|Resets current vectors to original vectors that define a shape|
 |`transform()`|-|Transforms vectors by a matrix|
+|`translateOrigin()`|-|Translates the shape's local origin by the specified offset vector. The polygon's vertices are adjusted accordingly while preserving their relative positions|
 |**Not intended for public use**|
 |`updateVectors()`|-|Updates vectors after a transformations. Called automatically by all transformation methods, **manual invocation is unnecessary.**|
 |`setOriginalVectors()`|-|Manually sets the original vectors that define a shape. **Not intended for direct use**|

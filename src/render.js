@@ -25,16 +25,23 @@ export class Scene {
     #backgroundColor = "white"
     #updateFunctions = []
     #dt = 0
+    #ctx; #canvas
     /**
      * 
      * @param {HTMLElement} canvas 
      */
     constructor(canvas){
-        this.ctx = canvas.getContext("2d")
-        this.canvas = canvas
+        this.#ctx = canvas.getContext("2d")
+        this.#canvas = canvas
         this.currentId = 0
     }
-    getEntities(){
+    get ctx(){
+        return this.#ctx
+    }
+    get canvas(){
+        return this.#canvas
+    }
+    get entities(){
         return [...this.#entities]
     }
     addEntities(...entities){
@@ -57,9 +64,9 @@ export class Scene {
         this.#paintBackgroundColor()
         for(let e of this.#entities){
             try{
-                this.ctx.save()
-                e.draw(this.ctx)
-                this.ctx.restore()
+                this.#ctx.save()
+                e.draw(this.#ctx)
+                this.#ctx.restore()
             } catch(error){
                 console.error("Can not render this entity",e,"==========\n",error)
                 this.#isRendered = false
@@ -107,16 +114,16 @@ export class Scene {
         }
     }
     clear(){
-        this.ctx.clearRect(0,0,this.canvas.width,this.canvas.height)
+        this.#ctx.clearRect(0,0,this.#canvas.width,this.#canvas.height)
     }
     setBackgroundColor(color){
         this.#backgroundColor = color
     }
     #paintBackgroundColor(){
-        this.ctx.fillStyle = this.#backgroundColor
-        this.ctx.fillRect(
+        this.#ctx.fillStyle = this.#backgroundColor
+        this.#ctx.fillRect(
             0,0,
-            this.canvas.width, this.canvas.height
+            this.#canvas.width, this.#canvas.height
         )
     }
     addUpdater(updateFunction){
@@ -177,37 +184,37 @@ export class Scene {
     }
     // TODO: nhớ kiểm tra lại xem có tạo Object mới không cần thiết không
     async moveTo(entity, coords2, duration = 1, timingFunc = animation.EASE_IN_OUT){
-        const startPos = entity.getCoordinates2()
+        const startPos = entity.coordinates
         await this.#changeProperties((easedProgress)=>{
-            entity.setCoordinates2(startPos.shift(coords2.subtract(startPos).multiply(easedProgress)))
+            entity.coordinates = startPos.shift(coords2.subtract(startPos).multiply(easedProgress))
         }, duration, timingFunc)
     }
     async shift(entity, vector2, duration = 1, timingFunc = animation.EASE_IN_OUT){
-        await this.moveTo(entity, entity.getCoordinates2().shift(vector2), duration, timingFunc)
+        await this.moveTo(entity, entity.coordinates.shift(vector2), duration, timingFunc)
     }
-    async setScale(entity, scale, duration = 1, timingFunc = animation.EASE_IN_OUT){
-        const startScale = entity.getScale()
+    async scale(entity, scale, duration = 1, timingFunc = animation.EASE_IN_OUT){
+        const startScale = entity.scale
         await this.#changeProperties((easedProgress)=>{
-            entity.scale(startScale + (scale - startScale)*easedProgress)
+            entity.scale = startScale + (scale - startScale)*easedProgress
         }, duration, timingFunc)
     }
     async rotate(entity, rad, duration = 1, timingFunc = animation.EASE_IN_OUT){
-        const startAngle = entity.getRotationAngle()
+        const startAngle = entity.rotation
         await this.#changeProperties((easedProgress)=>{
-            entity.rotate(startAngle + (rad - startAngle)*easedProgress)
+            entity.rotation = startAngle + (rad - startAngle)*easedProgress
         }, duration, timingFunc)
     }
     async transform(entity, matrix, duration = 1, timingFunc = animation.EASE_IN_OUT){
         let m = new Matrix([[0,0],[0,0]])
-        const entityMatrix = entity.getTransformationMatrix()
+        const entityMatrix = entity.matrix
         await this.#changeProperties((easedProgress)=>{
-            for(let r = 0; r < entityMatrix.getMatrix().length; r++){
-                for(let c = 0; c < entityMatrix.getMatrix()[r].length; c++){
-                    const cellValue = entityMatrix.getMatrix()[r][c]
-                    m.changeValue(r,c, cellValue + (matrix.getMatrix()[r][c] - cellValue)*easedProgress)
+            for(let r = 0; r < entityMatrix.matrix.length; r++){
+                for(let c = 0; c < entityMatrix.matrix[r].length; c++){
+                    const cellValue = entityMatrix.matrix[r][c]
+                    m.changeValue(r,c, cellValue + (matrix.matrix[r][c] - cellValue)*easedProgress)
                 }
             }
-            entity.transform(m)
+            entity.matrix = m
         }, duration, timingFunc)
     }
     /**
@@ -221,16 +228,16 @@ export class Scene {
      */
     async setStartAndEndPoint(entity, start, end, duration = 1, timingFunc){
         if(entity.constructor.name === "Line" || entity.constructor.name === "Arrow"){
-            const start0 = entity.getStartPoint()
-            const end0 = entity.getEndPoint()
+            const start0 = entity.start
+            const end0 = entity.end
             const coords1 = new Coordinates2()
             const coords2 = new Coordinates2()
             await this.#changeProperties((easedProgress)=>{
-                coords1.setCoordinates2(
+                coords1.setCoordinates(
                     start0.x + (start.x - start0.x)*easedProgress,
                     start0.y + (start.y - start0.y)*easedProgress
                 )
-                coords2.setCoordinates2(
+                coords2.setCoordinates(
                     end0.x + (end.x - end0.x)*easedProgress,
                     end0.y + (end.y - end0.y)*easedProgress
                 )

@@ -10,24 +10,24 @@ export class Matrix{
         this.#matrix = matrix
         this.#checkMatrix()
     }
-    setMatrix(matrix){
+    set matrix(matrix){
         if(Array.isArray(matrix)){
             this.#matrix = matrix
         } else{
             throw TypeError("Matrix must be an array")
         }
     }
-    getMatrix(){
+    get matrix(){
         return this.#matrix
     }
     #checkMatrix(){
-        if(!Array.isArray(this.#matrix) || this.#matrix.length <= 0){
+        if(!Array.isArray(this.matrix) || this.matrix.length <= 0){
             console.error("Matrix must be an Array and can not be empty");
             this.#isValid = false;
             return
         }
-        let col = this.#matrix[0].length
-        for(const row of this.#matrix){
+        let col = this.matrix[0].length
+        for(const row of this.matrix){
             if(Array.isArray(row)){
                 if(row.length !== col){
                     console.error("All rows must have the same length (columns)")
@@ -36,7 +36,7 @@ export class Matrix{
                 }
                 for(const value of row){
                     if(typeof value !== 'number' || !Number.isFinite(value)){
-                        console.error("Value is not valid",this.#matrix)
+                        console.error("Value is not valid",this.matrix)
                         this.#isValid = false
                         return
                     }
@@ -53,19 +53,19 @@ export class Matrix{
     }
     changeValue(rowIndex, columnIndex, value){
         if(Number.isFinite(rowIndex) && Number.isFinite(columnIndex) && Number.isFinite(value)){
-            this.#matrix[rowIndex][columnIndex] = value
+            this.matrix[rowIndex][columnIndex] = value
         } else{
             console.error("All parameters must be finite numbers")
         }
     }
     multiply(matrix){
         let A = {
-            rows: this.#matrix.length,
-            cols: this.#matrix[0].length
+            rows: this.matrix.length,
+            cols: this.matrix[0].length
         }
         let B = {
-            rows: matrix.getMatrix().length,
-            cols: matrix.getMatrix()[0].length
+            rows: matrix.matrix.length,
+            cols: matrix.matrix[0].length
         }
         if(this.isValid() && matrix.isValid()){
             if(A.cols === B.rows){
@@ -75,7 +75,7 @@ export class Matrix{
                     for(let cB = 0; cB < B.cols; cB++){
                         let sum = 0
                         for(let cA = 0; cA < A.cols; cA++){
-                            sum += this.#matrix[rA][cA]*matrix.getMatrix()[cA][cB]
+                            sum += this.matrix[rA][cA]*matrix.matrix[cA][cB]
                         }
                         rC.push(sum)
                     }
@@ -88,14 +88,35 @@ export class Matrix{
     }
 }
 export class Vector2{
+    #x; #y
     /**
      * 
      * @param {number} x 
      * @param {number} y 
      */
     constructor(x,y){
-        this.x = x
-        this.y = y
+        this.#x = x
+        this.#y = y
+    }
+    set x(x){
+        if(Number.isFinite(x)){
+            this.#x = x
+        } else{
+            throw new Error("x must be a finite number")
+        }
+    }
+    set y(y){
+        if(Number.isFinite(y)){
+            this.#y = y
+        } else{
+            throw new Error("y must be a finite number")
+        }
+    }
+    get x(){
+        return this.#x
+    }
+    get y(){
+        return this.#y
     }
     setVector(x,y){
         if(Number.isFinite(x) && Number.isFinite(y)){
@@ -105,7 +126,7 @@ export class Vector2{
             throw TypeError("x and y must be finite numbers")
         }
     }
-    getLength(){
+    get length(){
         return Math.sqrt(this.x*this.x + this.y*this.y)
     }
     add(vector2){
@@ -139,22 +160,35 @@ export class Vector2{
     }
 }
 export class Coordinates2{
+    #x; #y
     /**
      * 
      * @param {number} x 
      * @param {number} y 
      */
     constructor(x,y){
-        this.x = x
-        this.y = y
+        this.#x = x
+        this.#y = y
     }
-    setCoordinates2(x,y){
+    setCoordinates(x,y){
         if(Number.isFinite(x) && Number.isFinite(y)){
-            this.x = x
-            this.y = y
+            this.#x = x
+            this.#y = y
         } else{
             throw TypeError("x and y must be finite numbers")
         }
+    }
+    get x(){
+        return this.#x
+    }
+    set x(x){
+        if (Number.isFinite(x))  this.#x = x
+    }
+    get y(){
+        return this.#y
+    }
+    set y(y){
+        if (Number.isFinite(y))  this.#y = y
     }
     subtract(coords2){
         return new Vector2(this.x - coords2.x, this.y - coords2.y)

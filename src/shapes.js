@@ -15,10 +15,10 @@ Trong trường hợp bản thân đọc lại code và đếch hiểu gì:
 */
 const rotationMatrix = new Matrix([[],[]])
 function getRotationMatrix(angle){
-    rotationMatrix.setMatrix([
+    rotationMatrix.matrix = [
         [Math.cos(angle), - Math.sin(angle)],
         [Math.sin(angle), Math.cos(angle)]
-    ])
+    ]
     return rotationMatrix
 }
 class Entity {
@@ -39,7 +39,24 @@ class Entity {
         this.#rotationAngle = 0
         this.group = null
     }
-    scale(k){
+    get x(){
+        return this._x
+    }
+    set x(value){
+        this._x = value
+        this.group?._markDirty()
+    }
+    get y(){
+        return this._y
+    }
+    set y(value){
+        this._y = value
+        this.group?._markDirty()
+    }
+    get scale(){
+        return this.#scale
+    }
+    set scale(k){
         if (Number.isFinite(k)){
             this.#scale = k
             this.updateVectors()
@@ -47,13 +64,10 @@ class Entity {
             console.log("Scale must be a finite number", k);
         }
     }
-    getScale(){
-        return this.#scale
-    }
-    getRotationAngle(){
+    get rotation(){
         return this.#rotationAngle
     }
-    rotate(rad){
+    set rotation(rad){
         if(typeof rad === 'number' && Number.isFinite(rad)){
             this.#rotationAngle = rad
             this.updateVectors()
@@ -64,34 +78,42 @@ class Entity {
     updateVectors(rad){
         
     }
-    getCoordinates2(){
+    get coordinates(){
         return new Coordinates2(this.x, this.y)
     }
-    setCoordinates2(coords2){
-        this.x = coords2.x
-        this.y = coords2.y
-        this.group?._markDirty()
+    set coordinates(coords){
+        if(Number.isFinite(coords.x) && Number.isFinite(coords.y)){
+            this.x = coords.x
+            this.y = coords.y
+        } else{
+            console.error("Invalid coordinates:", coords)
+        }
+    }
+    setCoordinates(x, y){
+        if(Number.isFinite(x) && Number.isFinite(y)){
+            this.x = x
+            this.y = y
+        } else{
+            console.error("Invalid coordinates:", `Coordinates2(${x},${y})`)
+        }
     }
     shift(vector){
         this.x += vector.x
         this.y += vector.y
-        this.group?._markDirty()
     }
     moveTo(coords){
-        this.setCoordinates2(coords)
-        this.group?._markDirty()
+        this.coordinates = coords
     }
     draw(){
         console.error("This Entity does not have draw function")
     }
-    /**
-     * Dead code
-     * @param {number} id 
-     */
-    setId(id){
+    get id(){
+        return this._id
+    }
+    set id(id){
         if(typeof(id) == "number"){
             if(id >=-1){
-                this.id = id
+                this._id = id
             } else{
                 console.error("Id must be greater than or equal to -1")
             }
@@ -101,6 +123,22 @@ class Entity {
     }
     copy(){
         return Object.assign(new Entity, this)
+    }
+}
+export class Texture {
+    #img
+    constructor(properties={}){
+        this.#img = new Image
+        this.#img.src = properties.src
+        this.loaded = new Promise((resolve, reject)=>{
+            this.#img.onload = ()=>{resolve()}
+            this.#img.onerror = ()=>{reject(new Error("Failed to load texture"))}
+        })
+    }
+}
+export class Sprite extends Entity {
+    constructor(properties = {}){
+        super(properties)
     }
 }
 /**
@@ -122,54 +160,88 @@ class Shape extends Entity{
         this.color = properties.color ?? constants.COLORS.Blue
         this.strokeColor = properties.strokeColor ?? null
         this.strokeWidth = properties.strokeWidth ?? 2
-        this.#scaleMatrix = new Matrix([[this.getScale(),0],[0,this.getScale()]])
+        this.#scaleMatrix = new Matrix([[this.scale,0],[0,this.scale]])
     }
-    getTransformationMatrix(){
+    get matrix(){
         return this.#customMatrix
     }
-    setOriginalVectors(vectorsArray){
+    set matrix(matrix){
+        if(matrix.isValid() && matrix.matrix.length == 2){
+            this.#customMatrix = matrix
+            this.updateVectors()
+        } else{
+            console.error("Matrix is invalid", matrix)
+        }
+    }
+    #arrayToVector(array){
+        if(array && array.constructor.name == 'Vector2'){
+            return array
+        }
+        if(array.length == 2){
+            for(const i of array){
+                if(!Number.isFinite(i)){
+                    console.error("This array must contain finite numbers\n", array)
+                }
+            }
+            return new Vector2(array[0], array[1])
+        } else{
+            console.error("Expected length: 2\n", array)
+        }
+    }
+    #getVectorsArray(array){
+        return array.map((x)=>{
+            if(Array.isArray(x)){
+                return this.#arrayToVector(x)
+            } else if(x && x.constructor.name == "Vector2"){
+                return x
+            } else{
+                console.error("Vector array must contain Vector2\n", array)
+            }
+        })
+    }
+    get originalVectors(){
+        return this.#originalVectors
+    }
+    set originalVectors(vectorsArray){
         if(!vectorsArray){
             this.#originalVectors = []
             console.warn(`${this.constructor.name}:`,"Can not get vectors array")
-            return
-        } 
-        this.#originalVectors = vectorsArray
+        } else{
+            this.#originalVectors = this.#getVectorsArray(vectorsArray)
+        }
+        this.updateVectors()
     }
-    getOriginalVectors(){
-        return this.#originalVectors
+    translateOrigin(vector){
+        vector = this.#arrayToVector(vector)
+        this.#originalVectors = this.#originalVectors.map((x)=>{
+            return x.subtract(vector)
+        })
+        this.updateVectors()
     }
-    getVectors(){
+    get vectors(){
         return this.#vectors
     }
-    setVectors(vectorsArray){
-        this.#vectors = vectorsArray
+    set vectors(vectorsArray){
+        this.#vectors = this.#getVectorsArray(vectorsArray)
     }
     resetVectors(){
         this.#vectors = this.#originalVectors
     }
     updateVectors(){
-        this.#scaleMatrix.setMatrix([[this.getScale(),0],[0,this.getScale()]])
+        this.#scaleMatrix.matrix = [[this.scale,0],[0,this.scale]]
         const ogVectorLength = this.#originalVectors.length
-        if(this.#vectors.length < ogVectorLength){
+        if(this.#vectors.length !== ogVectorLength){
             this.#vectors = []
             for(let i = 0; i < ogVectorLength; i++){
                 this.#vectors.push(new Vector2(0,0))
             }
         }
-        const matrix = getRotationMatrix(this.getRotationAngle()).multiply(this.#customMatrix.multiply(this.#scaleMatrix))
+        const matrix = getRotationMatrix(this.rotation).multiply(this.#customMatrix.multiply(this.#scaleMatrix))
         for(let i = 0; i < this.#vectors.length; i++){
             let vector = this.#originalVectors[i].toMatrix()
             vector = matrix.multiply(vector)
-            vector = new Vector2(vector.getMatrix()[0][0], vector.getMatrix()[1][0])
+            vector = new Vector2(vector.matrix[0][0], vector.matrix[1][0])
             this.#vectors[i] = vector
-        }
-    }
-    transform(matrix){
-        if(matrix.isValid() && matrix.getMatrix().length == 2){
-            this.#customMatrix = matrix
-            this.updateVectors()
-        } else{
-            console.error("Matrix is invalid", matrix)
         }
     }
     copy(){
@@ -192,31 +264,43 @@ export class Line extends Shape{
         this.#end = properties.end ?? new Coordinates2(10,10)
         this.color = null
         this.strokeColor = properties.color ?? constants.COLORS.Yellow
-        this.setOriginalVectors([
+        this.#updateLine()
+    }
+    #updateLine(){
+        this.originalVectors = [
             this.#end.subtract(this.#start)
-        ])
-        this.updateVectors()
+        ]
     }
-    getAngle(){
-        return Math.atan2(this.getVectors()[0].y, this.getVectors()[0].x)
+    get angle(){
+        return Math.atan2(this.vectors[0].y, this.vectors[0].x)
     }
-    getStartPoint(){
+    get start(){
         return this.#start
     }
-    getEndPoint(){
+    set start(coords){
+        this.#start = coords
+        this.#updateLine()
+    }
+    get end(){
         return this.#end
     }
+    set end(coords){
+        this.#end = coords
+        this.#updateLine()
+    }
     setStartAndEndPoint(start, end){
-        this.#start = start
-        this.#end = end
-        this.setOriginalVectors([
-            this.#end.subtract(this.#start)
-        ])
-        this.updateVectors()
+        if(start.constructor.name == 'Coordinates2' && end.constructor.name == 'Coordinates2'){
+            this.#start = start
+            this.#end = end
+            this.#updateLine()
+        } else{
+            console.error("Coordinates are invalid:\n", "Start:", start,"\n","End: ", end)
+        }
     }
     moveTo(coords){
-        this.#start = coords
-        this.#end = coords.shift(this.getOriginalVectors()[0])
+        const v = this.end.subtract(this.start)
+        this.start = coords
+        this.end = coords.shift(v)
     }
     shift(vector){
         if(vector.constructor.name == "Vector2"){
@@ -235,11 +319,14 @@ export class Line extends Shape{
         }
         ctx.lineWidth = this.strokeWidth;
         ctx.moveTo(this.#start.x, this.#start.y);
-        ctx.lineTo(this.getVectors()[0].x + this.#start.x, this.getVectors()[0].y + this.#start.y);
+        ctx.lineTo(this.vectors[0].x + this.#start.x, this.vectors[0].y + this.#start.y);
         ctx.stroke()
     }
-    getCoordinates2(){
+    get coordinates(){
         return this.#start
+    }
+    set coordinates(coords){
+        this.moveTo(coords)
     }
     copy(){
         return Object.assign(new Line, this)
@@ -259,10 +346,6 @@ export class Arrow extends Line{
         super(properties)
         this.strokeColor = properties.strokeColor ?? constants.COLORS.Yellow
         this.arrowTipScale = properties.arrowTipScale ?? 1
-        this.setOriginalVectors([
-            this.getEndPoint().subtract(this.getStartPoint()),
-        ])
-        this.updateVectors()
         this.#arrowTipVector = [
             new Vector2(-5*this.arrowTipScale, -5*this.arrowTipScale),
             new Vector2(-5*this.arrowTipScale, 5*this.arrowTipScale)
@@ -279,19 +362,19 @@ export class Arrow extends Line{
         }
         ctx.lineWidth = this.strokeWidth;
         const end = {
-            x: this.getVectors()[0].x + this.getStartPoint().x, 
-            y: this.getVectors()[0].y + this.getStartPoint().y
+            x: this.vectors[0].x + this.start.x, 
+            y: this.vectors[0].y + this.start.y
         }
-        ctx.moveTo(this.getStartPoint().x, this.getStartPoint().y);
+        ctx.moveTo(this.start.x, this.start.y);
         ctx.lineTo(end.x, end.y);
         ctx.stroke()
-        if(this.getVectors()[0].getLength() !== 0){
+        if(this.vectors[0].length !== 0){
             this.drawTip(ctx, end)
         }
     }
     drawTip(ctx, end){
         // Arrow tip
-        const angle = this.getAngle()
+        const angle = this.angle
         const offset = {
             x: Math.cos(angle + Math.PI/4)*(this.strokeWidth/2),
             y: Math.sin(angle + Math.PI/4)*(this.strokeWidth/2)
@@ -306,7 +389,7 @@ export class Arrow extends Line{
     rotateArrowTip(rad){
         for(let i = 0; i < this.#renderedArrowTipVector.length; i ++){
             let vector = getRotationMatrix(rad).multiply(this.#arrowTipVector[i].toMatrix())
-            this.#renderedArrowTipVector[i].setVector(vector.getMatrix()[0][0], vector.getMatrix()[1][0])
+            this.#renderedArrowTipVector[i].setVector(vector.matrix[0][0], vector.matrix[1][0])
         }
     }
 }
@@ -318,12 +401,11 @@ export class Polygon extends Shape{
      */
     constructor(properties = {}){
         super(properties)
-        this.setOriginalVectors(properties.vectorsArray)
-        this.updateVectors()
+        this.originalVectors = properties.vectorsArray
     }
     reshape(vectorsArray){
         if(Array.isArray(vectorsArray)){
-            this.setOriginalVectors(vectorsArray)
+            this.originalVectors = vectorsArray
         } else{
             throw new TypeError("vectorArray must be an array: ", vectorsArray)
         }
@@ -332,7 +414,7 @@ export class Polygon extends Shape{
         try{
             ctx.beginPath()
             ctx.lineWidth = this.strokeWidth;
-            const vectors = this.getVectors()
+            const vectors = this.vectors
             for(let i = 0; i < vectors.length; i++){
                 if(i == 0){
                     ctx.moveTo(vectors[i].x + this.x, vectors[i].y + this.y)
@@ -361,7 +443,7 @@ export class Polygon extends Shape{
 }
 // Tôi đéo biết tại sao Group lại kế thừa từ Shape
 export class Group{
-    #coords = new Coordinates2(0,0)
+    #coordinates = new Coordinates2(0,0)
     #vectors = []
     #entities
     #dirty = false
@@ -398,13 +480,13 @@ export class Group{
     updateVectors(){
         this.#vectors = []
         for(const coords of this.coordsArray){
-            this.#vectors.push(coords.subtract(this.#coords))
+            this.#vectors.push(coords.subtract(this.#coordinates))
         }
     }
     updateCoordinates(){
         if(this.#dirty){this.updateAll()}
         if(this.coordsArray.length == 0){
-            this.#coords.setCoordinates2(0,0)
+            this.#coordinates.setCoordinates(0,0)
             return
         }
         let x = 0
@@ -415,16 +497,15 @@ export class Group{
         }
         this.x = x/this.coordsArray.length
         this.y = y/this.coordsArray.length
-        this.#coords.setCoordinates2(this.x, this.y)
+        this.#coordinates.setCoordinates(this.x, this.y)
     }
-    setCoordinates2(coords){
-        this.#coords = coords
+    get coordinates(){
+        return this.#coordinates
+    }
+    set coordinates(coords){
         this.moveTo(coords)
     }
-    getCoordinates2(){
-        return this.#coords
-    }
-    getEntities(){
+    get entities(){
         return this.#entities
     }
     addEntities(...entities){
@@ -445,7 +526,7 @@ export class Group{
         this.coordsArray = []
         for(const entity of entities){
             if(entity.x !== null && entity.y !== null){
-                this.coordsArray.push(entity.getCoordinates2())
+                this.coordsArray.push(entity.coordinates)
             }
         }
     }
@@ -457,7 +538,7 @@ export class Group{
     shift(vector){
         if(vector.constructor.name == "Vector2"){
             if(this.#dirty){this.updateAll()}
-            this.#coords =this.#coords.shift(vector)
+            this.#coordinates =this.#coordinates.shift(vector)
             for(const entity of this.#entities){
                 entity.shift(vector)
                 console.log(entity.x);
@@ -472,7 +553,7 @@ export class Group{
         if(coordinates.constructor.name == "Coordinates2"){
             // console.log(this.#dirty);
             if(this.#dirty){this.updateAll()}
-            this.#coords = coordinates
+            this.#coordinates = coordinates
             for(let i = 0; i < this.#entities.length; i++){
                 this.#entities[i].moveTo(coordinates.shift(this.#vectors[i]))
             }
@@ -488,11 +569,11 @@ export class Group{
      * @returns {Coordinates2}
      */
     l2c(coords){
-        const gCoords = this.getCoordinates2()
+        const gCoords = this.coordinates
         return new Coordinates2(coords.x + gCoords.x, coords.y + gCoords.y)
     }
     c2l(coords){
-        const gCoords = this.getCoordinates2()
+        const gCoords = this.coordinates
         return new Coordinates2(coords.x - gCoords.x, coords.y - gCoords.y)
     }
     draw(ctx){
@@ -594,12 +675,12 @@ export class Graph extends Shape{
         this.showNumberMarks = properties.showNumberMarks ?? true
         this.showTickMarks = properties.showTickMarks ?? true
         this.tickSize = properties.tickSize ?? 8
-        this.stepDensity = properties.stepDensity ?? 5
         this.plotColor = properties.plotColor ?? constants.COLORS.Yellow
         this.isYFlip = properties.isYFlip ?? true
         this.pxPerUnit = properties.pxPerUnit ?? [10,10]
         this.xRange = properties.xRange ?? [-10,10]
         this.yRange = properties.yRange ?? [-10,10]
+        this.stepDensity = properties.stepDensity ?? 5
         this.xLabel = properties.xLabel ?? ""
         this.yLabel = properties.yLabel ?? ""
         this.labelColor = properties.labelColor ?? this.color
@@ -611,7 +692,6 @@ export class Graph extends Shape{
             decimal: properties.scientificNotation.decimal ?? 2
         }
         this.setAxis()
-        this.setNiceStep(this.stepDensity)
         this.#addTickMarks()
         this.#group = new Group(this.#xAxis, this.#yAxis)
         this.#plot = []
@@ -637,7 +717,10 @@ export class Graph extends Shape{
             })
         )
     }
-    setFunction(func){
+    get function(){
+        return this.#func
+    }
+    set function(func){
         if(typeof func == 'function'){
             this.clearPlotAndGraph()
             this.#func = func
@@ -749,19 +832,15 @@ export class Graph extends Shape{
         }
     }
     #connectPoints(){
+        const lines = []
         for(let i = 1; i < this.#plot.length; i++){
             if(this.#plot[i].isInRange && this.#plot[i - 1].isInRange){
-                this.#graph.addEntities(
+                lines.push(
                     new Line({
                         start: this.#plot[i-1],
                         end: this.#plot[i], color: this.plotColor,
                         strokeWidth: this.strokeWidth
                     }),
-                    // new Circle({
-                    //     color: constants.COLORS.Red,
-                    //     radius: 3,
-                    //     x: this.#plot[i].x, y: this.#plot[i].y
-                    // })
                 )
             }
             // this.#graph.addEntities(
@@ -772,6 +851,7 @@ export class Graph extends Shape{
             //         })
             // )
         }
+        this.#graph.addEntities(...lines)
     }
     #updatePlot(){
         this.#createPoints()
@@ -801,9 +881,13 @@ export class Graph extends Shape{
             strokeWidth: this.strokeWidth
         })
     }
-    setNiceStep(stepDensity){
-        this.#niceStep.x = getNiceStep(this.xRange[1] - this.xRange[0], stepDensity)
-        this.#niceStep.y = getNiceStep(this.yRange[1] - this.yRange[0], stepDensity)
+    get stepDensity(){
+        return this._stepDensity
+    }
+    set stepDensity(density){
+        this._stepDensity = density
+        this.#niceStep.x = getNiceStep(this.xRange[1] - this.xRange[0], density)
+        this.#niceStep.y = getNiceStep(this.yRange[1] - this.yRange[0], density)
     }
     // Thêm vạch số
     #addTickMarks(){
@@ -870,22 +954,22 @@ export class Graph extends Shape{
         const vectorY = new Vector2(0, this.#niceStep.y*this.pxPerUnit[1])
         // Lặp trục x dương
         for(let i = 0; i < Math.floor(this.xRange[1]/this.#niceStep.x); i++){
-            const tick = this.getCoordinates2().shift(vectorX.multiply(i + 1))
+            const tick = this.coordinates.shift(vectorX.multiply(i + 1))
             addTick.bind(this)(tick)
         }
         // x âm
         for(let i = 0; i < Math.floor(Math.abs(this.xRange[0])/this.#niceStep.x); i++){
-            const tick = this.getCoordinates2().shift(vectorX.multiply( - i - 1))
+            const tick = this.coordinates.shift(vectorX.multiply( - i - 1))
             addTick.bind(this)(tick)
         }
         // Lặp trục y dương
         for(let i = 0; i < Math.floor(this.yRange[1]/this.#niceStep.y); i++){
-            const tick = this.getCoordinates2().shift(vectorY.multiply(i + 1))
+            const tick = this.coordinates.shift(vectorY.multiply(i + 1))
             addTick.bind(this)(tick, false)
         }
         // y âm
         for(let i = 0; i < Math.floor(Math.abs(this.yRange[0])/this.#niceStep.y); i++){
-            const tick = this.getCoordinates2().shift(vectorY.multiply( - i - 1))
+            const tick = this.coordinates.shift(vectorY.multiply( - i - 1))
             addTick.bind(this)(tick, false)
         }
     }
@@ -896,6 +980,8 @@ export class Graph extends Shape{
         }
     }
     draw(ctx){
+        console.log(this.#group.coordinates);
+        
         this.#group.draw(ctx)
         this.#labels.draw(ctx)
         this.drawGraph(ctx)
@@ -916,36 +1002,42 @@ export class Rectangle extends Shape{
      */
     constructor(properties = {}){
         super(properties)
-        this.width = properties.width ?? 50
-        this.height = properties.height ?? 50
-        const vectors = [
+        this._width = properties.width ?? 50
+        this._height = properties.height ?? 50
+        this.#updateOriginalVectors()
+    }
+    get width(){
+        return this._width
+    }
+    set width(value){
+        this._width = value
+        this.#updateOriginalVectors()
+    }
+    get height(){
+        return this._height
+    }
+    set height(value){
+        this._height = value
+        this.#updateOriginalVectors()
+    }
+    #updateOriginalVectors(){
+        this.originalVectors = [
             new Vector2(-this.width/2, -this.height/2),
             new Vector2(this.width/2, -this.height/2),
             new Vector2(this.width/2, this.height/2),
             new Vector2(-this.width/2, this.height/2)
         ]
-        this.setOriginalVectors(vectors.map(v => new Vector2(v.x, v.y)))
-        this.updateVectors()
-    }
-    #updateOriginalVectors(){
-        this.setOriginalVectors([
-            new Vector2(-this.width/2, -this.height/2),
-            new Vector2(this.width/2, -this.height/2),
-            new Vector2(this.width/2, this.height/2),
-            new Vector2(-this.width/2, this.height/2)
-        ])
     }
     resize(width, height){
-        this.width = width
-        this.height = height
+        this._width = width
+        this._height = height
         this.#updateOriginalVectors()
-        this.updateVectors()
     }
     draw(ctx){
         try{
             ctx.beginPath()
             ctx.lineWidth = this.strokeWidth;
-            const vectors = this.getVectors()
+            const vectors = this.vectors
             ctx.moveTo(vectors[0].x + this.x, vectors[0].y + this.y)
             ctx.lineTo(vectors[1].x + this.x, vectors[1].y + this.y)
             ctx.lineTo(vectors[2].x + this.x, vectors[2].y + this.y)
@@ -987,13 +1079,20 @@ export class Arc extends Shape{
         this.endAngle = properties.endAngle ?? Math.PI/2
         this.strokeColor = properties.strokeColor ?? constants.COLORS.Blue
         this.color = properties.color ?? null
-        this.scale(1)
+        this.scale = 1
+    }
+    get radius(){
+        return this._radius
+    }
+    set radius(value){
+        this._radius = value
+        this.updateVectors()
     }
     resize(radius){
         this.radius = radius
     }
     updateVectors(){
-        this.#renderRadius = this.getScale()*this.radius
+        this.#renderRadius = this.scale*this.radius
     }
     draw(ctx){
         try{
