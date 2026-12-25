@@ -76,7 +76,8 @@ class Entity {
             this.#scale = k
             this.updateVectors()
         } else{
-            console.log("Scale must be a finite number", k);
+            console.error("Scale must be a finite number", k);
+            return
         }
     }
     get rotation(){
@@ -538,8 +539,6 @@ export class Line extends Shape{
         if(start.constructor.name == 'Coordinates2' && end.constructor.name == 'Coordinates2'){
             this.start = start
             this.end = end
-            console.log(start, end);
-            
             this.#updateLine()
         } else{
             console.error("Coordinates are invalid:\n", "Start:", start,"\n","End: ", end)
@@ -1277,8 +1276,6 @@ export class Graph extends Shape{
         }
     }
     draw(ctx){
-        console.log(this.#group.coordinates);
-        
         this.#group.draw(ctx)
         this.#labels.draw(ctx)
         this.drawGraph(ctx)

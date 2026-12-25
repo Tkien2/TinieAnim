@@ -15,7 +15,7 @@ This library is currently **unstable**, API might change unexpectedly.
 
 Documentation is **outdated**.
 
-# MAJOR Updates
+# API CHANGES
 |v0.7.0-alpha|v0.8.0-alpha|Reason|
 |-|-|-|
 |methods|getters and setters|I did not know Javascript has getter and setter. See full [changelog](./CHANGELOG.md) for more information. Sorry for the sudden changes!|

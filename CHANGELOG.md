@@ -1,5 +1,8 @@
 # Changelog
-
+## [0.9.1-alpha] - 2026-12-25
+## Emergency patch update
+### Removed
+- Removed uneccessary `console.log()`
 ## [0.9.0-alpha] - 2026-12-25
 ### Minor update
 ### Added
