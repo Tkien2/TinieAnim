@@ -3,31 +3,30 @@ import * as TinieAnim from "../index.js"
 const canvas = TinieAnim.createScreen(500,400)
 // canvas.element: HTMLCanvasElement
 // canvas.ctx: CanvasRenderingContext2D
-
-// Create a new Scene (I call it Render, dont ask me why)
 const scene = new TinieAnim.Scene(canvas.element)
 scene.setBackgroundColor(TinieAnim.COLORS.Void)
 // Create a rectangle
-const p = new TinieAnim.Arrow({
-    start: new TinieAnim.Coordinates2(100,200),
-    end: new TinieAnim.Coordinates2(50, 100)
+const t = new TinieAnim.Texture("https://wallpapers-clan.com/wp-content/uploads/2024/02/angel-beats-kanade-tachibana-with-wings-desktop-wallpaper-cover.jpg")
+const p = new TinieAnim.Sprite({
+    width: "auto", height: 150,
 })
-p.function = x => x**2
-p.coordinates = new TinieAnim.Coordinates2(100,200)
-const c= new TinieAnim.Circle({
-    radius: 3, color: TinieAnim.COLORS.Yellow
+await p.loadTexture(t)
+p.moveTo(200, 200)
+const p2 = p.copy()
+const gr = new TinieAnim.Group(p, p2)
+const circle = new TinieAnim.Circle({
+    radius: 4, color: TinieAnim.COLORS.Red
 })
-c.moveTo(p.coordinates)
-scene.addEntities(p,c)
-scene.render()
+scene.addUpdater(()=>{
+    circle.coordinates = gr.coordinates
+})
+scene.addEntities(gr, circle)
 scene.play()
-await scene.rotate(p, 2)
-await scene.transform(p, new TinieAnim.Matrix(
-    [
-        [1,1],[0.4,1.3]
-    ]
-))
-await scene.moveTo(p, new TinieAnim.Coordinates2(200, 200))
-await scene.shift(p, new TinieAnim.Vector2(-10, -40))
-await scene.scale(p, 0.3)
+scene.shift(p, new TinieAnim.Vector2(150, 100))
+scene.rotate(p, 0.15)
+scene.moveTo(p2, new TinieAnim.Vector2(100,130))
+scene.rotate(p2, -0.2)
+scene.scale(p2, 2)
+await scene.wait(1)
+await scene.shift(gr, new TinieAnim.Vector2(120, 50))
 scene.pause()

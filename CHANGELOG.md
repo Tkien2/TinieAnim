@@ -1,7 +1,35 @@
 # Changelog
 
+## [0.9.0-alpha] - 2026-12-25
+### Minor update
+### Added
+- **Entity**
+    - Added `rotation` property when initializing
+- **Texture**
+    ```javascript
+    const T = new Texture("myImage.jpg")
+    ```
+- **Sprite**
+    ```javascript
+    const P = new Sprite({
+        width: 200,
+        height: 150
+    })
+    await P.loadTexture(T)
+    ```
+### Changed
+|Class|Old|New|Description|
+|-|-|-|-|
+|Entity|`moveTo(coords)`|`moveTo(x,y)`|If you want to use `Coordinates2`, you can use `entity.coordinates = new Coordinates2(0,0)`.|
+|Scene|`setScale()`|`scale()`|Improves readability|
+|Line|`color`|`strokeColor`|Improves readability|
+- **Scene**
+    - Can be played without calling `render()` first
+### Fixed
+- **Entity**
+    - Fixed a scaling bug
 ## [0.8.0-alpha] - 2026-12-24
-
+- Fixed `copy()` method
 ### Breaking changes
 
 The old methods have been removed. Update any code that calls them:
@@ -25,7 +53,7 @@ The old methods have been removed. Update any code that calls them:
 | Vector2 | `getLength()` | `length` (read-only) |
 | Scene | `getEntities()` | `entities` (read-only) |
 | Scene | `setScale()` | `scale()` |
-## Added
+### Added
 - **Polygon**:
     - Supports both `Array` and `Vector2`.
         ```javascript

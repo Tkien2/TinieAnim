@@ -76,7 +76,7 @@ export class Scene {
         this.#isRendered = true
     }
     play(){
-        if(this.#isRendered && !this.#isPlaying){
+        if(!this.#isPlaying){
             this.#isPlaying = true
             requestAnimationFrame(this.#loop.bind(this))
         } else{

@@ -9,31 +9,16 @@ A JavaScript mathematical animation library
 ![status](https://img.shields.io/badge/status-WIP-green)
 
 # Important
-This library is currently **unstable**.
+This library is currently **unstable**, API might change unexpectedly.
 
 **Not recommended** for production use.
 
-Documentation is uncompleted.
+Documentation is **outdated**.
 
 # MAJOR Updates
 |v0.7.0-alpha|v0.8.0-alpha|Reason|
 |-|-|-|
 |methods|getters and setters|I did not know Javascript has getter and setter. See full [changelog](./CHANGELOG.md) for more information. Sorry for the sudden changes!|
-- **Polygon**:
-    - Supports both `Array` and `Vector2`.
-        ```javascript
-        const p = new Polygon({
-            vectorsArray: [
-                [10,20],
-                [30, 40],
-                new Vector2(29, 20),
-                [-10, -20]
-            ]
-        })
-        ```
-- **Shape**:
-    - Added `translateOrigin()`: Translates the polygon's local origin by the specified offset vector. 
-- **Graph**: Improved performance
 # Introduction
 A solo project by TKien2.
 

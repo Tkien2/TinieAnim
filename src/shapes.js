@@ -22,36 +22,51 @@ function getRotationMatrix(angle){
     return rotationMatrix
 }
 class Entity {
+    #x; #y
     #rotationAngle
     #scale = 1
+    #group
     /**
      * 
      * @param {{
      * x?: number,
      * y?: number,
+     * rotation?: number
      * }} properties 
      */
     constructor(properties = {}){
-        this.x = properties.x ?? 0
-        this.y = properties.y ?? 0
+        this.#x = properties.x ?? 0
+        this.#y = properties.y ?? 0
         this.entityName = properties.entityName ?? "TinieEntity"
         this.id = -1
-        this.#rotationAngle = 0
-        this.group = null
+        this.#rotationAngle = properties.rotation ?? 0
+        this.#group = null
+        this.#scale = properties.scale ?? 1
+    }
+    getProperties(){
+        return {
+            x: this.x,
+            y: this.y,
+            rotation: this.rotation,
+            scale: this.scale 
+        }
+    }
+    copy(){
+        return new this.constructor(this.getProperties())
     }
     get x(){
-        return this._x
+        return this.#x
     }
     set x(value){
-        this._x = value
-        this.group?._markDirty()
+        this.#x = value
+        this._group?._markDirty()
     }
     get y(){
-        return this._y
+        return this.#y
     }
     set y(value){
-        this._y = value
-        this.group?._markDirty()
+        this.#y = value
+        this._group?._markDirty()
     }
     get scale(){
         return this.#scale
@@ -73,7 +88,16 @@ class Entity {
             this.updateVectors()
         }else{
             console.error("Angle of rotation must be a number")
+            return
         }
+    }
+    set _group(group){
+        if(group.constructor.name == "Group"){
+            this.#group = group
+        }
+    }
+    get _group(){
+        return this.#group
     }
     updateVectors(rad){
         
@@ -87,6 +111,7 @@ class Entity {
             this.y = coords.y
         } else{
             console.error("Invalid coordinates:", coords)
+            return
         }
     }
     setCoordinates(x, y){
@@ -95,50 +120,251 @@ class Entity {
             this.y = y
         } else{
             console.error("Invalid coordinates:", `Coordinates2(${x},${y})`)
+            return
         }
     }
     shift(vector){
         this.x += vector.x
         this.y += vector.y
     }
-    moveTo(coords){
-        this.coordinates = coords
+    moveTo(x, y){
+        this.coordinates = new Coordinates2(x, y)
     }
     draw(){
         console.error("This Entity does not have draw function")
+        return
     }
     get id(){
         return this._id
     }
+    /**
+     * Dead code
+     */
     set id(id){
         if(typeof(id) == "number"){
             if(id >=-1){
                 this._id = id
             } else{
                 console.error("Id must be greater than or equal to -1")
+                return
             }
         } else{
             console.error("Id must be a number")
+            return
         }
-    }
-    copy(){
-        return Object.assign(new Entity, this)
     }
 }
 export class Texture {
     #img
-    constructor(properties={}){
+    /**
+     * @param {URL} src 
+     */
+    constructor(src){
         this.#img = new Image
-        this.#img.src = properties.src
         this.loaded = new Promise((resolve, reject)=>{
             this.#img.onload = ()=>{resolve()}
             this.#img.onerror = ()=>{reject(new Error("Failed to load texture"))}
         })
+        this.#img.src = src
+    }
+    set texture(src){
+        if(typeof src == 'string'){
+            this.#img.src = src
+        }
+    }
+    get texture(){
+        return this.#img
     }
 }
 export class Sprite extends Entity {
+    #width; #height; #texture; #isYFlipped
+    #renderedWidth; #renderedHeight
+    #frame
+    #isLoaded
+    #ratio // w/h
+    /**
+     * @param {ConstructorParameters<typeof Entity>[0] &{
+     * width?: number | null | "auto",
+     * height?: number | null | "auto",
+     * isYFlipped?: boolean,
+     * texture?: Texture
+     * }} properties 
+     */
     constructor(properties = {}){
         super(properties)
+        this.#width = properties.width
+        this.#height = properties.height
+        this.#isYFlipped = properties.isYFlipped ?? true
+        this.#renderedWidth = this.#width*this.scale
+        this.#renderedHeight = this.#height*this.scale
+        if(properties.texture){
+            this.loadTexture(properties.texture)
+        }
+    }
+    getProperties(){
+        return {
+            ...super.getProperties(),
+            width: this.width,
+            height: this.height,
+            isYFlipped: this.isYFlipped,
+            texture: this.Texture
+        }
+    }
+    get ratio(){
+        return this.#ratio ?? 0
+    }
+    /**
+     * @param {{
+     * x?: number,
+     * y?: number,
+     * width?: number,
+     * height?: number
+     * }} object 
+     */
+    set frame(object){
+        if(!this.#isLoaded){
+            throw new Error("Texture is not loaded yet")
+        }
+        for(const p in object){
+            if(!Number.isFinite(object[p]) || object[p] < 0){
+                throw new TypeError
+                (`Invalid value, must be finite and not negative numbers:\nobject: {\n    ${p}: ${object[p]},\n}`)
+            }
+        }
+        this.#frame = {
+            x: object?.x ?? 0,
+            y: object?.y ?? 0,
+            width: object?.width ?? this.Texture.texture.naturalWidth,
+            height: object?.height ?? this.Texture.texture.naturalHeight
+        }
+
+    }
+    get frame(){
+        if(!this.#isLoaded){
+            throw new Error("Texture is not loaded yet")
+        }
+        return this.#frame
+    }
+    set width(w){
+        if(Number.isFinite(w)){
+            this.#width = w
+            this.#autoSize()
+        } else{
+            console.error("Width must be a finite number: ", w)
+            return
+        }
+    }
+    get width(){
+        return this.#width
+    }
+    set height(h){
+        if(Number.isFinite(h)){
+            this.#height = h
+            this.#autoSize()
+        } else{
+            console.error("height must be a finite number: ", h)
+            return
+        }
+    }
+    get height(){
+        return this.#height
+    }
+    get Texture(){
+        return this.#texture
+    }
+    set Texture(t){
+        if(t.constructor.name == "Texture"){
+            this.#texture = t
+        }
+    }
+    get isYFlipped(){
+        return this.#isYFlipped
+    }
+    set isYFlipped(boolean){
+        if(boolean){
+            this.#isYFlipped = true
+        } else{
+            this.#isYFlipped = false
+        }
+    }
+    #autoSize(){
+        if(!(Number.isFinite(this.width) && Number.isFinite(this.height))){
+            if((!this.width || this.width == "auto") && Number.isFinite(this.height)){
+                this.width = this.height*this.ratio
+                return true
+            } else if((!this.height || this.height == "auto") && Number.isFinite(this.width)){
+                this.height = this.width/this.ratio
+                return true
+            } else if((!this.width || this.width == "auto") && (!this.height || this.height == "auto")){
+                this.width = this.Texture.texture.naturalWidth
+                this.height = this.Texture.texture.naturalHeight
+                return true
+            }
+        }
+        return false
+    }
+    async loadTexture(texture){
+        if(texture.constructor.name == "Texture"){
+            const isLoaded = await texture.loaded
+            .then(()=>{
+                this.#isLoaded = true
+                return true
+            })
+            .catch(()=>{
+                this.#isLoaded = false
+                return false
+            })
+            if(isLoaded){
+                this.Texture = texture
+                this.frame = {}
+                this.#ratio = this.Texture.texture.naturalWidth/this.Texture.texture.naturalHeight
+                if(!this.#autoSize()){
+                    this.width = this.width
+                    this.height = this.height
+                }
+            }
+        } else{
+            throw TypeError(`Can not load this texture: loadTexture(${texture})`)
+        }
+    }
+    resize(width, height){
+        if(Number.isFinite(width) && Number.isFinite(height)){
+            this.width = width
+            this.height = height
+            this.#autoSize()
+        } else{
+            console.error("Width and height must be finite numbers: ", width, height)
+            return
+        }
+    }
+    draw(ctx){
+        this.#renderedHeight = this.height*this.scale
+        this.#renderedWidth = this.width*this.scale
+        if(this.#isLoaded){
+            if(this.isYFlipped){
+                ctx.translate(this.x, this.y)
+                ctx.rotate(this.rotation)
+                ctx.scale(1, -1)
+                ctx.drawImage(
+                    this.Texture.texture,
+                    this.frame.x, this.frame.y, this.frame.width, this.frame.height,
+                    - this.#renderedWidth/2,
+                    - this.#renderedHeight/2,
+                    this.#renderedWidth,
+                    this.#renderedHeight
+                )
+            } else{
+                ctx.translate(this.x, this.y)
+                ctx.rotate(this.rotation)
+                ctx.drawImage(
+                    this.Texture.texture,
+                    - this.#renderedWidth/2,
+                    - this.#renderedHeight/2,
+                    this.#renderedWidth,
+                    this.#renderedHeight
+                )
+            }
+        }
     }
 }
 /**
@@ -162,6 +388,14 @@ class Shape extends Entity{
         this.strokeWidth = properties.strokeWidth ?? 2
         this.#scaleMatrix = new Matrix([[this.scale,0],[0,this.scale]])
     }
+    getProperties(){
+        return {
+            ...super.getProperties(),
+            color: this.color,
+            strokeColor: this.strokeColor,
+            strokeWidth: this.strokeWidth,
+        }
+    }
     get matrix(){
         return this.#customMatrix
     }
@@ -171,6 +405,7 @@ class Shape extends Entity{
             this.updateVectors()
         } else{
             console.error("Matrix is invalid", matrix)
+            return
         }
     }
     #arrayToVector(array){
@@ -181,11 +416,13 @@ class Shape extends Entity{
             for(const i of array){
                 if(!Number.isFinite(i)){
                     console.error("This array must contain finite numbers\n", array)
+                    return
                 }
             }
             return new Vector2(array[0], array[1])
         } else{
             console.error("Expected length: 2\n", array)
+            return
         }
     }
     #getVectorsArray(array){
@@ -196,6 +433,7 @@ class Shape extends Entity{
                 return x
             } else{
                 console.error("Vector array must contain Vector2\n", array)
+                return
             }
         })
     }
@@ -236,16 +474,16 @@ class Shape extends Entity{
                 this.#vectors.push(new Vector2(0,0))
             }
         }
+        
+        // TODO: FIX VECTOR
         const matrix = getRotationMatrix(this.rotation).multiply(this.#customMatrix.multiply(this.#scaleMatrix))
         for(let i = 0; i < this.#vectors.length; i++){
             let vector = this.#originalVectors[i].toMatrix()
             vector = matrix.multiply(vector)
             vector = new Vector2(vector.matrix[0][0], vector.matrix[1][0])
+            
             this.#vectors[i] = vector
         }
-    }
-    copy(){
-        return Object.assign(new Shape, this)
     }
 }
 export class Line extends Shape{
@@ -263,8 +501,16 @@ export class Line extends Shape{
         this.#start = properties.start ?? new Coordinates2(0,0)
         this.#end = properties.end ?? new Coordinates2(10,10)
         this.color = null
-        this.strokeColor = properties.color ?? constants.COLORS.Yellow
+        this.strokeColor = properties.strokeColor ?? constants.COLORS.Yellow
         this.#updateLine()
+    }
+    getProperties(){
+        return {
+            ...super.getProperties(),
+            start: this.start,
+            end: this.end,
+            strokeColor: this.strokeColor,
+        }
     }
     #updateLine(){
         this.originalVectors = [
@@ -290,27 +536,35 @@ export class Line extends Shape{
     }
     setStartAndEndPoint(start, end){
         if(start.constructor.name == 'Coordinates2' && end.constructor.name == 'Coordinates2'){
-            this.#start = start
-            this.#end = end
+            this.start = start
+            this.end = end
+            console.log(start, end);
+            
             this.#updateLine()
         } else{
             console.error("Coordinates are invalid:\n", "Start:", start,"\n","End: ", end)
+            return
         }
     }
-    moveTo(coords){
-        const v = this.end.subtract(this.start)
-        this.start = coords
-        this.end = coords.shift(v)
+    moveTo(x, y){
+        if(Number.isFinite(x) && Number.isFinite(y)){
+            const v = this.end.subtract(this.start)
+            this.start = new Coordinates2(x, y)
+            this.end = this.start.shift(v)
+        }
     }
     shift(vector){
         if(vector.constructor.name == "Vector2"){
-            this.setStartAndEndPoint(
-                this.#start.shift(vector),
-                this.#end.shift(vector)
-            )
+            this.moveTo(this.start.x + vector.x, this.start.y + vector.y)
         } else{
             throw TypeError("'vector' must be a vector", vector)
         }
+    }
+    get coordinates(){
+        return this.start
+    }
+    set coordinates(coords){
+        this.moveTo(coords.x, coords.y)
     }
     draw(ctx){
         ctx.beginPath();
@@ -318,18 +572,9 @@ export class Line extends Shape{
             ctx.strokeStyle = this.strokeColor;
         }
         ctx.lineWidth = this.strokeWidth;
-        ctx.moveTo(this.#start.x, this.#start.y);
-        ctx.lineTo(this.vectors[0].x + this.#start.x, this.vectors[0].y + this.#start.y);
+        ctx.moveTo(this.start.x, this.start.y);
+        ctx.lineTo(this.vectors[0].x + this.start.x, this.vectors[0].y + this.start.y);
         ctx.stroke()
-    }
-    get coordinates(){
-        return this.#start
-    }
-    set coordinates(coords){
-        this.moveTo(coords)
-    }
-    copy(){
-        return Object.assign(new Line, this)
     }
 }
 export class Arrow extends Line{
@@ -338,13 +583,11 @@ export class Arrow extends Line{
     /**
      * 
      * @param {ConstructorParameters<typeof Line>[0] &{
-     * strokeColor?: string
      * arrowTipScale?: number
      * }} properties 
      */
     constructor(properties = {}){
         super(properties)
-        this.strokeColor = properties.strokeColor ?? constants.COLORS.Yellow
         this.arrowTipScale = properties.arrowTipScale ?? 1
         this.#arrowTipVector = [
             new Vector2(-5*this.arrowTipScale, -5*this.arrowTipScale),
@@ -354,6 +597,12 @@ export class Arrow extends Line{
             new Vector2(-5*this.arrowTipScale, -5*this.arrowTipScale),
             new Vector2(-5*this.arrowTipScale, 5*this.arrowTipScale)
         ]
+    }
+    getProperties(){
+        return {
+            ...super.getProperties(),
+            arrowTipScale: this.arrowTipScale,
+        }
     }
     draw(ctx){
         ctx.beginPath();
@@ -403,6 +652,12 @@ export class Polygon extends Shape{
         super(properties)
         this.originalVectors = properties.vectorsArray
     }
+    getProperties(){
+        return {
+            ...super.getProperties(),
+            vectorsArray: this.originalVectors,
+        }
+    }
     reshape(vectorsArray){
         if(Array.isArray(vectorsArray)){
             this.originalVectors = vectorsArray
@@ -435,10 +690,8 @@ export class Polygon extends Shape{
             }
         }catch(e){
             console.error("Can not draw this Entity\n", e)
+            return
         }
-    }
-    copy(){
-        return Object.assign(new Polygon, this)
     }
 }
 // Tôi đéo biết tại sao Group lại kế thừa từ Shape
@@ -447,17 +700,30 @@ export class Group{
     #vectors = []
     #entities
     #dirty = false
+    #group = null
     /**
      * @param {...Entity} entities
      */
     constructor(...entities){
         this.#entities = entities
-        this.group = null
         this.coordsArray = []
         this.#updateCoordsArray(this.#entities)
         this.updateCoordinates()
         this.updateVectors()
         this.#updateGroupProperty()
+    }
+    get _group(){
+        return this.#group
+    }
+    set _group(group){
+        if(group.constructor.name == "Group"){
+            this.#group = group
+        }
+    }
+    copy(){
+        const gr = new Group(...this.#entities.map(e=>e.copy()))
+        gr.coordinates = new Coordinates2(this.coordinates.x, this.coordinates.y)
+        return gr
     }
     _markDirty(){
         this.#dirty = true
@@ -467,8 +733,9 @@ export class Group{
      */
     #updateGroupProperty(){
         for(const entity of this.#entities){
+            
             if(entity){
-                entity.group = this
+                entity._group = this
             }
         }
     }
@@ -480,7 +747,7 @@ export class Group{
     updateVectors(){
         this.#vectors = []
         for(const coords of this.coordsArray){
-            this.#vectors.push(coords.subtract(this.#coordinates))
+            this.#vectors.push(coords.subtract(this.coordinates))
         }
     }
     updateCoordinates(){
@@ -503,7 +770,11 @@ export class Group{
         return this.#coordinates
     }
     set coordinates(coords){
-        this.moveTo(coords)
+        if(coords.constructor.name == "Coordinates2"){
+            //Đừng sửa, để moveTo có lý do
+            this.moveTo(coords.x, coords.y)
+            this.updateVectors()
+        }
     }
     get entities(){
         return this.#entities
@@ -511,13 +782,13 @@ export class Group{
     addEntities(...entities){
         for(const entity of entities){
             this.#entities.push(entity)
-            entity.group = this
+            entity._group = this
         }
         this.updateAll()
     }
     clearEntities(){
         for(const entity of this.#entities){
-            entity.group = null
+            entity._group = null
         }
         this.#entities = []
         this.#updateCoordsArray(this.#entities)
@@ -541,7 +812,6 @@ export class Group{
             this.#coordinates =this.#coordinates.shift(vector)
             for(const entity of this.#entities){
                 entity.shift(vector)
-                console.log(entity.x);
             }
             this.updateAll()
             this.group?._markDirty()
@@ -549,18 +819,17 @@ export class Group{
             throw TypeError("'vector' must be a vector", vector)
         }
     }
-    moveTo(coordinates){
-        if(coordinates.constructor.name == "Coordinates2"){
-            // console.log(this.#dirty);
+    moveTo(x, y){
+        if(Number.isFinite(x) && Number.isFinite(y)){
             if(this.#dirty){this.updateAll()}
-            this.#coordinates = coordinates
+            this.#coordinates = new Coordinates2(x, y)
             for(let i = 0; i < this.#entities.length; i++){
-                this.#entities[i].moveTo(coordinates.shift(this.#vectors[i]))
+                this.#entities[i].coordinates = this.coordinates.shift(this.#vectors[i])
             }
             this.updateAll()
-            this.group?._markDirty()
+            this._group?._markDirty()
         } else{
-            throw TypeError("'coordinates' must be a coordinates", coordinates)
+            throw TypeError("x and y must be finite numbers", `x: ${x}\ny: ${y}`)
         }
     }
     /**
@@ -569,12 +838,10 @@ export class Group{
      * @returns {Coordinates2}
      */
     l2c(coords){
-        const gCoords = this.coordinates
-        return new Coordinates2(coords.x + gCoords.x, coords.y + gCoords.y)
+        return new Coordinates2(coords.x + this.x, coords.y + this.y)
     }
     c2l(coords){
-        const gCoords = this.coordinates
-        return new Coordinates2(coords.x - gCoords.x, coords.y - gCoords.y)
+        return new Coordinates2(coords.x - this.x, coords.y - this.y)
     }
     draw(ctx){
         for(const entity of this.#entities){
@@ -582,9 +849,6 @@ export class Group{
             entity.draw(ctx)
             ctx.restore()
         }
-    }
-    copy(){
-        return Object.assign(new Group, this)
     }
 }
 export class Text extends Entity{
@@ -597,7 +861,7 @@ export class Text extends Entity{
    *   textBaseline?: "top" | "hanging" | "middle" | "alphabetic" | "ideographic" | "bottom",
    *   color?: string,
    *   strokeColor?: string,
-   *   isYFlip?: boolean
+   *   isYFlipped?: boolean
    * }} properties
    */
     constructor(properties = {}){
@@ -609,10 +873,20 @@ export class Text extends Entity{
         this.textBaseline = properties.textBaseline ?? "middle"
         this.color= properties.color ?? constants.COLORS.Blue
         this.strokeColor = properties.strokeColor ?? "transparent"
-        this.isYFlip = properties.isYFlip ?? true
+        this.isYFlipped = properties.isYFlipped ?? true
     }
-    copy(){
-        return Object.assign(new Text, this)
+    getProperties(){
+        return {
+            ...super.getProperties(),
+            text: this.text,
+            textAlign: this.textAlign,
+            fontFamily: this.fontFamily,
+            fontSize: this.fontSize,
+            textBaseline: this.textBaseline,
+            color: this.color,
+            strokeColor: this.strokeColor,
+            isYFlipped: this.isYFlipped,
+        }
     }
     draw(ctx){
         ctx.font = `${this.fontSize}px ${this.fontFamily}`
@@ -620,7 +894,7 @@ export class Text extends Entity{
         ctx.textBaseline = this.textBaseline
         ctx.fillStyle = this.color
         ctx.strokeStyle = this.strokeColor
-        if(this.isYFlip){
+        if(this.isYFlipped){
             ctx.translate(this.x, this.y)
             ctx.scale(1, -1)
             ctx.strokeText(this.text, 0, 0)
@@ -655,7 +929,7 @@ export class Graph extends Shape{
      * tickSize?: number,
      * stepDensity?: number,
      * plotColor?: string,
-     * isYFlip?: boolean
+     * isYFlipped?: boolean
      * pxPerUnit?: [number, number]
      * xRange?: [number, number]
      * yRange?: [number, number]
@@ -676,7 +950,7 @@ export class Graph extends Shape{
         this.showTickMarks = properties.showTickMarks ?? true
         this.tickSize = properties.tickSize ?? 8
         this.plotColor = properties.plotColor ?? constants.COLORS.Yellow
-        this.isYFlip = properties.isYFlip ?? true
+        this.isYFlipped = properties.isYFlipped ?? true
         this.pxPerUnit = properties.pxPerUnit ?? [10,10]
         this.xRange = properties.xRange ?? [-10,10]
         this.yRange = properties.yRange ?? [-10,10]
@@ -716,6 +990,29 @@ export class Graph extends Shape{
                 fontSize: this.labelSize
             })
         )
+    }
+    getProperties(){
+        return {
+            ...super.getProperties(),
+            showNumberMarks: this.showNumberMarks,
+            showTickMarks: this.showTickMarks,
+            tickSize: this.tickSize,
+            plotColor: this.plotColor,
+            isYFlipped: this.isYFlipped,
+            pxPerUnit: this.pxPerUnit,
+            xRange: this.xRange,
+            yRange: this.yRange,
+            stepDensity: this.stepDensity,
+            xLabel: this.xLabel,
+            yLabel: this.yLabel,
+            labelColor: this.labelColor,
+            labelSize: this.labelSize,
+            scientificNotation: {
+                enable: this.scientificNotation.enable,
+                threshold: this.scientificNotation.threshold,
+                decimal: this.scientificNotation.decimal
+            }
+        }
     }
     get function(){
         return this.#func
@@ -866,7 +1163,7 @@ export class Graph extends Shape{
     }
     setAxis(){
         let factor = 1
-        if(!this.isYFlip){factor = -1}
+        if(!this.isYFlipped){factor = -1}
         
         this.#xAxis = new Arrow({
             start: new Coordinates2(this.x + this.xRange[0]*this.pxPerUnit[0], this.y),
@@ -987,12 +1284,10 @@ export class Graph extends Shape{
         this.drawGraph(ctx)
         this.#drawTickMarks(ctx)
     }
-    copy(){
-        return Object.assign(new Graph, this)
-    }
 }
 
 export class Rectangle extends Shape{
+    #height; #width
     /**
      * 
      * @param {ConstructorParameters<typeof Shape>[0] & {
@@ -1002,22 +1297,29 @@ export class Rectangle extends Shape{
      */
     constructor(properties = {}){
         super(properties)
-        this._width = properties.width ?? 50
-        this._height = properties.height ?? 50
+        this.#width = properties.width ?? 50
+        this.#height = properties.height ?? 50
         this.#updateOriginalVectors()
     }
+    getProperties(){
+        return {
+            ...super.getProperties(),
+            width: this.width,
+            height: this.height,
+        }
+    }
     get width(){
-        return this._width
+        return this.#width
     }
     set width(value){
-        this._width = value
+        this.#width = value
         this.#updateOriginalVectors()
     }
     get height(){
-        return this._height
+        return this.#height
     }
     set height(value){
-        this._height = value
+        this.#height = value
         this.#updateOriginalVectors()
     }
     #updateOriginalVectors(){
@@ -1029,8 +1331,8 @@ export class Rectangle extends Shape{
         ]
     }
     resize(width, height){
-        this._width = width
-        this._height = height
+        this.width = width
+        this.height = height
         this.#updateOriginalVectors()
     }
     draw(ctx){
@@ -1054,10 +1356,8 @@ export class Rectangle extends Shape{
             }
         }catch(e){
             console.error("Can not draw this Entity\n", e)
+            return
         }
-    }
-    copy(){
-        return Object.assign(new Rectangle, this)
     }
 }
 export class Arc extends Shape{
@@ -1078,8 +1378,15 @@ export class Arc extends Shape{
         this.startAngle = properties.startAngle ?? 0
         this.endAngle = properties.endAngle ?? Math.PI/2
         this.strokeColor = properties.strokeColor ?? constants.COLORS.Blue
-        this.color = properties.color ?? null
+        this.color = null
         this.scale = 1
+    }
+    getProperties(){
+        return {
+            ...super.getProperties(),
+            radius: this.radius,
+            startAngle: this.startAngle,
+        }
     }
     get radius(){
         return this._radius
@@ -1109,10 +1416,8 @@ export class Arc extends Shape{
             }
         }catch(e){
             console.error("Can not draw this Entity");
+            return
         }
-    }
-    copy(){
-        return Object.assign(new Arc, this)
     }
 }
 export class Circle extends Arc{
@@ -1130,7 +1435,11 @@ export class Circle extends Arc{
         this.color = properties.color ?? constants.COLORS.Blue
         this.strokeColor = properties.strokeColor ?? null
     }
-    copy(){
-        return Object.assign(new Circle, this)
+    getProperties(){
+        return {
+            ...super.getProperties(),
+            color: this.color,
+            strokeColor: this.height,
+        }
     }
 }

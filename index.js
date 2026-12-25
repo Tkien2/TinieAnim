@@ -12,7 +12,9 @@ export {
     Group, 
     Graph, 
     Text,
-    Polygon
+    Polygon,
+    Texture,
+    Sprite
 } from "./src/shapes.js"
 export {Vector2, Coordinates2, Matrix} from "./src/math.js"
 export {createScreen, Scene} from "./src/render.js"
