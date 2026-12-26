@@ -93,7 +93,7 @@ class Entity {
         }
     }
     set _group(group){
-        if(group.constructor.name == "Group"){
+        if(group?.constructor.name == "Group"){
             this.#group = group
         }
     }
@@ -715,7 +715,7 @@ export class Group{
         return this.#group
     }
     set _group(group){
-        if(group.constructor.name == "Group"){
+        if(group?.constructor.name == "Group"){
             this.#group = group
         }
     }
@@ -1134,7 +1134,7 @@ export class Graph extends Shape{
                 lines.push(
                     new Line({
                         start: this.#plot[i-1],
-                        end: this.#plot[i], color: this.plotColor,
+                        end: this.#plot[i], strokeColor: this.plotColor,
                         strokeWidth: this.strokeWidth
                     }),
                 )
@@ -1227,7 +1227,7 @@ export class Graph extends Shape{
             if(isX){
                 this.#xTicks.addEntities(
                     new Line({
-                        color: this.color,
+                        strokeColor: this.color,
                         start: new Coordinates2(tickCoords.x, this.y - this.tickSize/2),
                         end: new Coordinates2(tickCoords.x, this.y + this.tickSize/2),
                         strokeWidth: this.strokeWidth
@@ -1237,7 +1237,7 @@ export class Graph extends Shape{
             } else{
                 this.#yTicks.addEntities(
                     new Line({
-                        color: this.color,
+                        strokeColor: this.color,
                         start: new Coordinates2(this.x - this.tickSize/2, tickCoords.y),
                         end: new Coordinates2(this.x + this.tickSize/2, tickCoords.y),
                         strokeWidth: this.strokeWidth

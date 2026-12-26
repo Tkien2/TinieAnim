@@ -1,9 +1,18 @@
 # Changelog
-## [0.9.1-alpha] - 2026-12-25
+
+## [v0.9.2-alpha] - 2026-12-26
+## Patch Update
+### Fixed
+- **Graph**
+    - Fixed plot color rendering.
+    - Fixed tick mark color rendering.
+- **Entity**,**Graph**: Fixed an issue where entities could not be removed from a group due to an error.
+
+## [v0.9.1-alpha] - 2026-12-25
 ## Emergency patch update
 ### Removed
 - Removed uneccessary `console.log()`
-## [0.9.0-alpha] - 2026-12-25
+## [v0.9.0-alpha] - 2026-12-25
 ### Minor update
 ### Added
 - **Entity**
@@ -31,7 +40,7 @@
 ### Fixed
 - **Entity**
     - Fixed a scaling bug
-## [0.8.0-alpha] - 2026-12-24
+## [v0.8.0-alpha] - 2026-12-24
 - Fixed `copy()` method
 ### Breaking changes
 
