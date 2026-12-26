@@ -6,7 +6,7 @@
 - **Graph**
     - Fixed plot color rendering.
     - Fixed tick mark color rendering.
-- **Entity**,**Graph**: Fixed an issue where entities could not be removed from a group due to an error.
+- **Entity**, **Group**: Fixed an issue where entities could not be removed from a group due to an error.
 
 ## [v0.9.1-alpha] - 2026-12-25
 ## Emergency patch update
